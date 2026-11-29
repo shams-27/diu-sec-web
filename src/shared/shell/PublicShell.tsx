@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RouteTransition } from "./RouteTransition";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
@@ -13,7 +14,9 @@ export function PublicShell({ children }: { children: ReactNode }) {
       </a>
       <SiteHeader />
       <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-10 sm:px-10 lg:px-16">
-        {children}
+        <RouteTransition>
+          {children}
+        </RouteTransition>
       </main>
       <SiteFooter />
     </div>

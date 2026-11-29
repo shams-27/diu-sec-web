@@ -64,7 +64,17 @@ describe("shared UI primitives", () => {
     expect(code).toContain('exit="page-fade"');
     expect(code).toContain('default="none"');
     expect(code).toMatch(/key=\{[^}]*(pathname|location)/);
-    expect(source("src/app/router.tsx")).toContain("<RouteTransition>");
+  });
+
+  it("scopes the page fade to public page content", () => {
+    const router = source("src/app/router.tsx");
+    const publicShell = source("src/shared/shell/PublicShell.tsx");
+    const adminShell = source("src/shared/shell/AdminShell.tsx");
+
+    expect(router).not.toContain("RouteTransition");
+    expect(publicShell).toMatch(/<RouteTransition>\s*\{children\}\s*<\/RouteTransition>/);
+    expect(adminShell).not.toContain("RouteTransition");
+    expect(adminShell).not.toContain("page-fade");
   });
 
   it("has view-transition classes and reduced-motion rules in globals.css", () => {
