@@ -1,70 +1,105 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { dto } from "../../shared/contracts";
 
-/** Public member projection plus the local data needed to render/download a card. */
-export type MemberCardData = dto.MemberPublicDto & {
-  memberId: string;
-  cardToken: string;
-  batch: string;
-  wingName: string;
-};
+/** Card detail DTO plus the signed token returned only by the application POST. */
+export type MemberCardData = dto.MemberCardDto & { memberId?: string; cardToken?: string };
+
+const WIDTH = 1000;
+const HEIGHT = 600;
+const TEXT_WIDTH = WIDTH - 112;
+
+/** Keeps long values inside the exported image instead of clipping them. */
+export function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let fitted = text;
+  while (fitted.length > 0 && ctx.measureText(`${fitted}…`).width > maxWidth) fitted = fitted.slice(0, -1);
+  return `${fitted}…`;
+}
 
 export function MemberIdCard({ member }: { member: MemberCardData }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pdfUrl = `/api/members/${member.memberId}/card.pdf?token=${encodeURIComponent(member.cardToken)}`;
+  const watermark =
+    member.status === "APPROVED" ? "ACTIVE" : member.status === "PENDING" ? "PENDING APPROVAL" : "INVALID";
+  const pdfUrl = `/api/members/${encodeURIComponent(member.memberId ?? member.id)}/card.pdf?token=${encodeURIComponent(member.cardToken ?? "")}`;
 
-  useEffect(() => {
+  const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
-    const styles = getComputedStyle(canvas);
-    const color = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
-    const navy = color("--primary", "navy");
-    const blue = color("--secondary", "royalblue");
-    const paper = color("--card", "white");
-    const ink = color("--foreground", "black");
+    const styles = getComputedStyle(document.documentElement);
+    const token = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
+    const primary = token("--primary", "#1e3a5f");
+    const onPrimary = token("--primary-foreground", "#ffffff");
+    const foreground = token("--foreground", "#0f172a");
+    const muted = token("--muted-foreground", "#475569");
+    const card = token("--card", "#ffffff");
+    const border = token("--border", "#cbd5e1");
+    const headingFont = token("--font-bebas", '"Bebas Neue", sans-serif');
+    const bodyFont = token("--font-source-sans", '"Source Sans 3", sans-serif');
 
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, 1000, 600);
-    ctx.fillStyle = ink;
-    ctx.fillRect(32, 32, 940, 540);
-    ctx.fillStyle = navy;
-    ctx.fillRect(16, 16, 940, 540);
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(16, 16, 940, 540);
-    ctx.fillStyle = blue;
-    ctx.fillRect(16, 16, 940, 96);
+    const scale = window.devicePixelRatio || 1;
+    canvas.width = WIDTH * scale;
+    canvas.height = HEIGHT * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.fillStyle = card;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = primary;
+    ctx.fillRect(0, 0, WIDTH, 130);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, WIDTH - 8, HEIGHT - 8);
 
-    ctx.fillStyle = paper;
-    ctx.textBaseline = "middle";
-    ctx.font = "bold 62px sans-serif";
-    ctx.fillText("DIU SEC", 56, 66);
-    ctx.font = "bold 26px monospace";
-    ctx.textAlign = "right";
-    ctx.fillText("DIGITAL MEMBER ID CARD", 928, 70);
-    ctx.textAlign = "left";
+    ctx.fillStyle = onPrimary;
+    ctx.font = `64px ${headingFont}`;
+    ctx.fillText("DIU SEC", 56, 88);
+    ctx.font = `26px ${bodyFont}`;
+    ctx.fillText("DIGITAL MEMBER ID", 300, 84);
 
-    ctx.font = "bold 66px sans-serif";
-    ctx.fillText(member.name, 56, 216, 760);
-    ctx.font = "bold 32px monospace";
-    ctx.fillText(`STUDENT ID  ${member.studentId}`, 56, 306, 860);
-    ctx.fillText(`BATCH  ${member.batch || "—"}`, 56, 358, 860);
-    ctx.fillText(`WING  ${member.wingName}`, 56, 410, 860);
-    ctx.fillText(`MEMBER NO  ${member.memberCardNo ?? "PENDING"}`, 56, 462, 860);
+    ctx.fillStyle = foreground;
+    ctx.font = `bold 52px ${bodyFont}`;
+    ctx.fillText(fitText(ctx, member.name, TEXT_WIDTH), 56, 220);
+    ctx.fillStyle = muted;
+    ctx.font = `32px ${bodyFont}`;
+    ctx.fillText(fitText(ctx, member.studentId, TEXT_WIDTH), 56, 276);
+    ctx.fillText(fitText(ctx, member.email, TEXT_WIDTH), 56, 322);
+    ctx.font = `26px ${bodyFont}`;
+    ctx.fillText(
+      fitText(ctx, [member.batch && `Batch ${member.batch}`, member.wingName].filter(Boolean).join("  ·  "), TEXT_WIDTH),
+      56,
+      368,
+    );
+
+    ctx.fillStyle = primary;
+    ctx.fillRect(56, 420, 888, 2);
+    ctx.fillStyle = muted;
+    ctx.font = `22px ${bodyFont}`;
+    ctx.fillText("MEMBER ID", 56, 470);
+    ctx.fillStyle = foreground;
+    ctx.font = `bold 40px ${bodyFont}`;
+    ctx.fillText(member.memberCardNo ?? "PENDING", 56, 520);
+    ctx.fillStyle = muted;
+    ctx.font = `22px ${bodyFont}`;
+    ctx.fillText("Software Engineering Club · Daffodil International University", 56, 566);
 
     ctx.save();
-    ctx.translate(500, 330);
-    ctx.rotate(-Math.PI / 12);
+    ctx.translate(WIDTH / 2, HEIGHT / 2);
+    ctx.rotate(-Math.PI / 7);
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = primary;
+    ctx.font = `bold 110px ${headingFont}`;
     ctx.textAlign = "center";
-    ctx.font = "bold 88px monospace";
-    ctx.globalAlpha = 0.22;
-    ctx.fillText("PENDING APPROVAL", 0, 0, 900);
+    ctx.fillText(watermark, 0, 0);
     ctx.restore();
-  }, [member]);
+  }, [member, watermark]);
+
+  useEffect(() => {
+    draw();
+    void document.fonts.ready.then(draw);
+  }, [draw]);
 
   function downloadPng() {
+    draw();
     canvasRef.current?.toBlob((blob) => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
@@ -77,39 +112,35 @@ export function MemberIdCard({ member }: { member: MemberCardData }) {
   }
 
   return (
-    <section aria-labelledby="member-card-title" className="mt-8 border-2 border-foreground bg-card p-4 sm:p-6">
-      <h2 id="member-card-title" className="font-heading text-3xl tracking-wide sm:text-4xl">
-        Your digital ID card
-      </h2>
-      <p className="mt-2 text-sm text-muted-foreground">Save a copy now; the card activates once your application is approved.</p>
-      <figure className="mt-4">
-        <canvas
-          ref={canvasRef}
-          width={1000} height={600}
-          role="img"
-          aria-label="Digital member ID card"
-          className="h-auto w-full border-2 border-foreground"
-        />
-        <figcaption className="sr-only">
-          Digital member ID card. Name: {member.name}. Student ID: {member.studentId}. Batch: {member.batch || "not provided"}.
-          Wing: {member.wingName}. Member number: {member.memberCardNo ?? "pending"}. Status: PENDING APPROVAL.
-        </figcaption>
-      </figure>
-      <div className="mt-4 flex flex-wrap gap-3">
+    <div className="space-y-4">
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`${member.name}, ${member.studentId}, ${member.email}. Member ID ${member.memberCardNo ?? "pending"}. ${watermark}.`}
+        className="h-auto w-full max-w-[600px] rounded-xl border border-border shadow-sm"
+      />
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {member.status === "PENDING"
+          ? "Pending approval — your card becomes active once an admin approves it."
+          : member.status === "APPROVED"
+            ? "Active member card."
+            : "This card is no longer valid."}
+      </p>
+      <div className="flex flex-wrap gap-3">
         <button
           type="button"
           onClick={downloadPng}
-          className="border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-bold uppercase tracking-wide text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="rounded-lg border border-border bg-background px-5 py-2.5 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Download PNG
         </button>
         <a
           href={pdfUrl}
-          className="border-2 border-foreground bg-card px-4 py-2 font-mono text-sm font-bold uppercase tracking-wide text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Download PDF
         </a>
       </div>
-    </section>
+    </div>
   );
 }

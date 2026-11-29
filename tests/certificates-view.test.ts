@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -25,6 +26,8 @@ import { apiGet, ApiError } from "../src/shared/api/client";
 import type { dto, SessionUser } from "../src/shared/contracts";
 
 const CERT_ID = "DIU-SEC-CERT-ABC123";
+const lookupSource = readFileSync("src/features/certificates/VerifyPage.tsx", "utf8");
+const detailSource = readFileSync("src/features/certificates/VerifyDetailPage.tsx", "utf8");
 
 const certificate: dto.CertificateAdminDto = {
   id: "cert-row-1",
@@ -54,6 +57,7 @@ const event: dto.EventDto = {
   seatsTaken: 8,
   status: "PUBLISHED",
   wingId: "wing-1",
+  wingName: "Competitive Programming",
 };
 
 const wingLead: SessionUser = {
@@ -91,10 +95,19 @@ describe("certificate views", () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    const form = renderToStaticMarkup(createElement(LookupForm, { error: "Invalid certificate ID" }));
+    const form = renderToStaticMarkup(
+      createElement(LookupForm, { error: "That ID does not match the DIU SEC certificate format.", value: "bad-id" }),
+    );
     expect(form).toContain('name="certId"');
     expect(form).toContain('role="alert"');
-    expect(form).toContain("Invalid certificate ID");
+    expect(form).toContain("That ID does not match the DIU SEC certificate format.");
+    expect(form).toContain("DIU-SEC-CERT-A1B2C3");
+    expect(form).toContain("rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8");
+    expect(form).toContain('action="/verify"');
+    expect(form).toContain("Verify certificate");
+    expect(lookupSource).toContain('eyebrow="Trust, verified"');
+    expect(lookupSource).toContain('title="Check a certificate"');
+    expect(lookupSource).toContain("at least four letters or digits");
 
     expect(submitLookup(CERT_ID.toLowerCase(), navigate)).toBe(true);
     expect(navigate).toHaveBeenCalledWith(`/verify/${CERT_ID}`);
@@ -102,39 +115,58 @@ describe("certificate views", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders VALID, REVOKED and NOT_FOUND with a PDF link only when present", () => {
-    const valid: dto.VerifyDto = {
-      status: "VALID",
-      certificate: {
-        certId: CERT_ID,
-        recipientName: "Ada Lovelace",
-        type: "PARTICIPANT",
-        eventTitle: "DIU Hackathon 2026",
-        issuedAt: "2026-11-20T10:00:00.000Z",
-        pdfUrl: "/uploads/cert.pdf",
-      },
+  it("renders the reference VALID, REVOKED and NOT_FOUND pages", () => {
+    const certificate = {
+      certId: CERT_ID,
+      recipientName: "Ada Lovelace",
+      type: "PARTICIPANT" as const,
+      eventTitle: "DIU Hackathon 2026",
+      issuedAt: "2026-11-20T10:00:00.000Z",
+      pdfUrl: "/api/certificates/DIU-SEC-CERT-ABC123/pdf",
+      revokedAt: null,
+      revokeReason: null,
     };
+    const valid: dto.VerifyDto = { status: "VALID", certificate };
     const html = renderToStaticMarkup(createElement(VerifyView, { result: valid }));
-    expect(html).toContain("VALID");
-    expect(html).toContain("Ada Lovelace");
+
+    expect(html).toContain("Verification result");
+    expect(detailSource).toContain('eyebrow="Verification result"');
+    expect(html).toContain("This certificate is valid");
+    expect(html).toContain("Issued by the Software Engineering Club, Daffodil International University.");
+    expect(html).toContain("Certificate details");
+    expect(html).toContain("The certificate has not been revoked.");
+    expect(html).toContain("Recipient");
+    expect(html).toContain("Certificate ID");
+    expect(html).toContain("20 November 2026");
+    expect(html).toContain("PARTICIPANT");
     expect(html).toContain("DIU Hackathon 2026");
     expect(html).toContain(`href="/api/certificates/${CERT_ID}/pdf"`);
-    expect(html).toContain("download");
+    expect(html).toContain("Download PDF ↗");
+    expect(html).toContain("← Verify another certificate");
 
     const revoked = renderToStaticMarkup(
       createElement(VerifyView, {
         result: {
           status: "REVOKED",
-          certificate: { ...valid.certificate!, pdfUrl: null },
+          certificate: {
+            ...certificate,
+            revokedAt: "2026-11-21T10:00:00.000Z",
+            revokeReason: "Duplicate credential",
+          },
         },
       }),
     );
-    expect(revoked).toContain("REVOKED");
-    expect(revoked).not.toContain("/pdf");
+    expect(revoked).toContain("This certificate is revoked");
+    expect(revoked).toContain("Revoked on 21 Nov 2026 — Duplicate credential.");
+    expect(revoked).not.toContain("Download PDF ↗");
 
-    const notFound = renderToStaticMarkup(createElement(VerifyView, { result: { status: "NOT_FOUND" } }));
-    expect(notFound).toContain("NOT FOUND");
-    expect(notFound).not.toContain("/pdf");
+    const notFound = renderToStaticMarkup(
+      createElement(VerifyView, { result: { status: "NOT_FOUND" }, rawId: CERT_ID }),
+    );
+    expect(notFound).toContain("Certificate not found");
+    expect(notFound).toContain(`No DIU SEC certificate matches “${CERT_ID}”`);
+    expect(notFound).toContain("Try another ID");
+    expect(notFound).not.toContain("Download PDF ↗");
   });
 
   it("renders verify loading and retryable error states", async () => {

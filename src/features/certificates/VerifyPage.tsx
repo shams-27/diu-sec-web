@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { certIdSchema } from "@diu-sec/contracts";
 import { ApiError } from "../../shared/api/client";
+import { PageHero } from "../../shared/ui/PageHero";
 
 export function certificateMessageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -21,41 +22,47 @@ export function submitLookup(raw: string, navigate: (path: string) => void): boo
   return true;
 }
 
+const inputClass =
+  "mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 font-mono text-sm uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export function LookupForm({
   error,
+  value = "",
   onSubmit,
 }: {
   error?: string | null;
+  value?: string;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5 sm:p-6" aria-label="Certificate lookup">
-      <h2 className="font-heading text-2xl tracking-wide">Find a certificate</h2>
-      <label className="block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground" htmlFor="verify-cert-id">
-        Certificate ID
-        <input
-          id="verify-cert-id"
-          name="certId"
-          required
-          autoComplete="off"
-          placeholder="DIU-SEC-CERT-XXXXXX"
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? "verify-lookup-error" : undefined}
-          className="mt-2 w-full border-2 border-foreground bg-background px-3 py-2 font-mono text-sm uppercase"
-        />
-      </label>
-      {error ? (
-        <p id="verify-lookup-error" className="border-2 border-destructive p-3 font-semibold text-destructive" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <button
-        type="submit"
-        className="border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary"
-      >
-        Verify
-      </button>
-    </form>
+    <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+      <form action="/verify" method="get" onSubmit={onSubmit} className="space-y-4">
+        <label className="block text-xs font-medium">
+          Certificate ID
+          <input
+            name="certId"
+            defaultValue={value}
+            placeholder="DIU-SEC-CERT-A1B2C3"
+            required
+            className={inputClass}
+          />
+        </label>
+        {error ? (
+          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          className="w-full rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Verify certificate
+        </button>
+      </form>
+      <p className="mt-4 text-xs text-muted-foreground">
+        Format: <code className="font-mono">DIU-SEC-CERT-</code> followed by at least four letters or digits.
+      </p>
+    </section>
   );
 }
 
@@ -95,19 +102,21 @@ export function VerifyPage() {
   function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     const raw = String(new FormData(formEvent.currentTarget).get("certId") ?? "");
-    setError(submitLookup(raw, navigate) ? null : "Invalid certificate ID");
+    setError(
+      submitLookup(raw, navigate)
+        ? null
+        : "That ID does not match the DIU SEC certificate format.",
+    );
   }
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">09</p>
-        <h1 className="page-title mt-2">Certificate verification</h1>
-        <p className="lead-text mt-4">
-          Enter the ID printed on a DIU SEC certificate, or scan its QR code, to confirm it is genuine.
-        </p>
-      </header>
+    <div className="mx-auto max-w-2xl space-y-8">
+      <PageHero
+        eyebrow="Trust, verified"
+        title="Check a certificate"
+        description="Every DIU SEC certificate carries a unique ID and a QR code. Enter the ID below to see its current status."
+      />
       <LookupForm error={error} onSubmit={submit} />
-    </section>
+    </div>
   );
 }

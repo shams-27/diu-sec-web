@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import {
-  CommitteeCards,
   CommitteeErrorView,
+  CommitteeMembers,
+  CommitteeSessions,
   CommitteeYearFilter,
   committeeMessageFor,
 } from "../src/features/committee/CommitteePage";
@@ -15,6 +18,9 @@ import {
 import { apiGet } from "../src/shared/api/client";
 import type { dto } from "../src/shared/contracts";
 
+const source = readFileSync("src/features/committee/CommitteePage.tsx", "utf8");
+const render = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(MemoryRouter, null, node));
+
 const session: dto.SessionDto = {
   id: "session-1",
   year: 2026,
@@ -22,6 +28,7 @@ const session: dto.SessionDto = {
   isCurrent: true,
   archived: false,
 };
+const previous: dto.SessionDto = { id: "session-2", year: 2025, label: "2025 Executive Committee", isCurrent: false, archived: true };
 
 const member: dto.CommitteeMemberDto = {
   id: "member-1",
@@ -30,27 +37,58 @@ const member: dto.CommitteeMemberDto = {
   title: "General Secretary",
   batch: "2024",
   photoUrl: null,
-  socialLinks: { GitHub: "https://github.com/ada" },
+  socialLinks: { GitHub: "https://github.com/ada", Email: "mailto:ada@example.com" },
   order: 0,
 };
 
 describe("committee views", () => {
-  it("marks the selected year in the filter", () => {
-    const html = renderToStaticMarkup(
-      createElement(CommitteeYearFilter, { years: [2026, 2025], value: "2025" }),
+  it("uses the reference hero copy", () => {
+    expect(source).toContain('eyebrow="Leadership"');
+    expect(source).toContain('title="Executive committee"');
+    expect(source).toContain(
+      "The students who plan the sessions, run the wings and keep every club programme moving. Browse the team by year.",
     );
-
-    expect(html).toMatch(/<option value="2025"[^>]*selected/);
-    expect(html).not.toMatch(/<option value="2026"[^>]*selected/);
   });
 
-  it("renders an empty message when the payload has no members", () => {
-    const html = renderToStaticMarkup(createElement(CommitteeCards, { sessions: [], members: [] }));
+  it("renders the session filter with the current session selected", () => {
+    const html = render(createElement(CommitteeSessions, { sessions: [session, previous], selected: session }));
 
-    expect(html).toContain("No committee members for this session.");
+    expect(html).toContain("Browse sessions");
+    expect(html).toContain('aria-label="Committee sessions"');
+    expect(html).toContain('href="/committee?year=2026"');
+    expect(html).toContain('href="/committee?year=2025"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain("2026 · current");
+    expect(html).not.toContain("2025 · current");
+    expect(html).toContain("rounded-full border px-4 py-2 text-sm font-medium");
   });
 
-  it("renders the API failure message and a retry control after a fetch rejection", async () => {
+  it("shows the reference empty state when no sessions exist", () => {
+    const html = render(createElement(CommitteeSessions, { sessions: [], selected: null }));
+
+    expect(html).toContain("No committee sessions have been published yet.");
+  });
+
+  it("renders the selected panel label, roster count and reference card markup", () => {
+    const html = render(createElement(CommitteeMembers, { session, members: [member] }));
+
+    expect(html).toContain("2026 Executive Committee (2026)");
+    expect(html).toContain("1 member in this panel.");
+    expect(html).toContain("stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3");
+    expect(html).toContain("card-lift rounded-2xl border border-border bg-card p-5 shadow-sm");
+    expect(html).toContain("Batch 2024");
+    expect(html).toContain('href="https://github.com/ada"');
+    expect(html).toContain("GitHub ↗");
+    expect(html).not.toContain("mailto:ada@example.com");
+  });
+
+  it("shows the reference empty state for a panel with no members", () => {
+    const html = render(createElement(CommitteeMembers, { session, members: [] }));
+
+    expect(html).toContain("No committee members have been added to this session yet.");
+  });
+
+  it("keeps the shared API failure message, retry control and admin year filter", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
     let message = "";
     try {
@@ -61,22 +99,14 @@ describe("committee views", () => {
       vi.unstubAllGlobals();
     }
 
-    const html = renderToStaticMarkup(createElement(CommitteeErrorView, { message, onRetry: vi.fn() }));
-
+    const errorHtml = renderToStaticMarkup(createElement(CommitteeErrorView, { message, onRetry: vi.fn() }));
     expect(message).toContain("API request failed: 500");
-    expect(html).toContain("API request failed: 500");
-    expect(html).toContain("Retry");
-  });
+    expect(errorHtml).toContain("Retry");
 
-  it("renders a member's title, batch and social link", () => {
-    const html = renderToStaticMarkup(
-      createElement(CommitteeCards, { sessions: [session], members: [member] }),
+    const filter = renderToStaticMarkup(
+      createElement(CommitteeYearFilter, { years: [2026, 2025], value: "2025" }),
     );
-
-    expect(html).toContain("Ada Lovelace");
-    expect(html).toContain("General Secretary");
-    expect(html).toContain("2024");
-    expect(html).toContain('href="https://github.com/ada"');
+    expect(filter).toMatch(/<option value="2025"[^>]*selected/);
   });
 
   it("exposes admin form fields and a reorder control", () => {

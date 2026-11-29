@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { certIdSchema } from "@diu-sec/contracts";
+import { CheckCircle2, ShieldX } from "lucide-react";
 import { apiGet } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 import { certificateMessageFor, VerifyErrorView, VerifyLoadingView } from "./VerifyPage";
 
 type DetailState =
@@ -10,64 +13,107 @@ type DetailState =
   | { kind: "ready"; result: dto.VerifyDto }
   | { kind: "error"; message: string };
 
-export function VerifyView({ result }: { result: dto.VerifyDto }) {
+function formatDate(value: string, style: "long" | "medium"): string {
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: style, timeZone: "UTC" }).format(new Date(value));
+}
+
+export function VerifyView({ result, rawId = "" }: { result: dto.VerifyDto; rawId?: string }) {
   const certificate = result.certificate;
-  const labels: Record<dto.VerifyDto["status"], string> = {
-    VALID: "VALID",
-    REVOKED: "REVOKED",
-    NOT_FOUND: "NOT FOUND",
-  };
+
+  if (!certificate) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-8">
+        <PageHero
+          eyebrow="Verification result"
+          title="Certificate not found"
+          description={`No DIU SEC certificate matches “${rawId}”. Check the ID and try again.`}
+        >
+          <a
+            href="/verify"
+            className="inline-block rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Try another ID
+          </a>
+        </PageHero>
+        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          Issued certificates appear here as soon as an officer publishes them.
+        </p>
+      </div>
+    );
+  }
+
+  const valid = result.status === "VALID";
+  const StatusIcon = valid ? CheckCircle2 : ShieldX;
 
   return (
-    <article className="space-y-6">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <a href="/verify" className="link-underline font-mono text-xs font-semibold uppercase tracking-wide text-primary">
-          ← Another certificate
-        </a>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className="pill">{labels[result.status]}</span>
-          {certificate ? <span className="pill">{certificate.type}</span> : null}
-        </div>
-        <h1 className="page-title mt-3">
-          {certificate ? certificate.recipientName : "Certificate not found"}
-        </h1>
-        <p className="lead-text mt-3">
-          {result.status === "VALID"
-            ? "This certificate was issued by DIU SEC and is currently valid."
-            : result.status === "REVOKED"
-              ? "This certificate has been revoked and is no longer valid."
-              : "No certificate matches this ID. Check the ID and try again."}
-        </p>
-      </header>
+    <div className="mx-auto max-w-3xl space-y-8">
+      <PageHero
+        eyebrow="Verification result"
+        title={valid ? "This certificate is valid" : "This certificate is revoked"}
+        description="Issued by the Software Engineering Club, Daffodil International University."
+      />
 
-      {certificate ? (
-        <section className="space-y-4 border-2 border-foreground bg-card p-5 sm:p-6" aria-label="Certificate details">
-          <dl className="grid gap-4 sm:grid-cols-2">
+      <section aria-labelledby="status-heading" className="space-y-5">
+        <SectionTitle id="status-heading">Certificate details</SectionTitle>
+        <div className={`rounded-2xl border p-6 ${valid ? "border-primary/40 bg-primary/5" : "border-destructive/40 bg-destructive/5"}`}>
+          <div className="flex items-start gap-3">
+            <StatusIcon aria-hidden="true" className={`mt-0.5 size-7 shrink-0 ${valid ? "text-primary" : "text-destructive"}`} />
             <div>
-              <dt className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">Certificate ID</dt>
-              <dd className="mt-1 font-mono">{certificate.certId}</dd>
+              <p className={`font-heading text-2xl tracking-wide ${valid ? "text-primary" : "text-destructive"}`}>
+                {valid ? "VALID" : "REVOKED"}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {valid
+                  ? "The certificate has not been revoked."
+                  : `Revoked${certificate.revokedAt ? ` on ${formatDate(certificate.revokedAt, "medium")}` : ""}${certificate.revokeReason ? ` — ${certificate.revokeReason}` : ""}.`}
+              </p>
+            </div>
+          </div>
+
+          <dl className="mt-6 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Recipient</dt>
+              <dd className="mt-1 font-medium">{certificate.recipientName}</dd>
             </div>
             <div>
-              <dt className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issued</dt>
-              <dd className="mt-1">{certificate.issuedAt.slice(0, 10)}</dd>
+              <dt className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Certificate ID</dt>
+              <dd className="mt-1 font-mono text-sm">{certificate.certId}</dd>
             </div>
             <div>
-              <dt className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">Event</dt>
-              <dd className="mt-1">{certificate.eventTitle ?? "General issuance"}</dd>
+              <dt className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Type</dt>
+              <dd className="mt-1">{certificate.type.replace("_", " ")}</dd>
             </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Issued</dt>
+              <dd className="mt-1 tabular-nums">{formatDate(certificate.issuedAt, "long")}</dd>
+            </div>
+            {certificate.eventTitle ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Event</dt>
+                <dd className="mt-1">{certificate.eventTitle}</dd>
+              </div>
+            ) : null}
           </dl>
-          {certificate.pdfUrl ? (
+
+          {certificate.pdfUrl && valid ? (
             <a
               href={`/api/certificates/${encodeURIComponent(certificate.certId)}/pdf`}
-              download={`${certificate.certId}.pdf`}
-              className="inline-flex border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary"
+              target="_blank"
+              rel="noreferrer"
+              className="mt-6 inline-block rounded-lg border border-border bg-background px-5 py-2.5 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Download PDF
+              Download PDF ↗
             </a>
           ) : null}
-        </section>
-      ) : null}
-    </article>
+        </div>
+        <a
+          href="/verify"
+          className="inline-block rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          ← Verify another certificate
+        </a>
+      </section>
+    </div>
   );
 }
 
@@ -108,7 +154,7 @@ export function VerifyDetailPage() {
           onRetry={state.message === "Invalid certificate ID" ? undefined : () => setAttempt((value) => value + 1)}
         />
       ) : null}
-      {state.kind === "ready" ? <VerifyView result={state.result} /> : null}
+      {state.kind === "ready" ? <VerifyView result={state.result} rawId={certId} /> : null}
     </section>
   );
 }

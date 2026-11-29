@@ -22,6 +22,7 @@ import { MagazineIssuePage } from "../features/magazine/MagazineIssuePage";
 import { MagazinePage } from "../features/magazine/MagazinePage";
 import { AdminMembersPage } from "../features/members/AdminMembersPage";
 import { JoinPage } from "../features/membership/JoinPage";
+import { MemberCardPage } from "../features/membership/MemberCardPage";
 import { AdminNoticesPage } from "../features/notices/AdminNoticesPage";
 import { NoticesPage } from "../features/notices/NoticesPage";
 import { AdminSponsorsPage } from "../features/partners/AdminSponsorsPage";
@@ -113,6 +114,14 @@ export function AppRouter() {
           element={
             <PublicShell>
               <JoinPage />
+            </PublicShell>
+          }
+        />
+        <Route
+          path="/join/:memberId"
+          element={
+            <PublicShell>
+              <MemberCardPage />
             </PublicShell>
           }
         />

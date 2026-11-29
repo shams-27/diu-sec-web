@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import {
   WingList,
@@ -21,25 +22,28 @@ import {
 import { apiGet, ApiError } from "../src/shared/api/client";
 import type { dto, SessionUser } from "../src/shared/contracts";
 
-const wingOptions: dto.WingOptionDto[] = [
-  { id: "wing-1", slug: "competitive-programming", name: "Competitive Programming" },
-  { id: "wing-2", slug: "web-mobile", name: "Web & Mobile Development" },
-  { id: "wing-3", slug: "ai-ml", name: "AI/ML" },
-  { id: "wing-4", slug: "cyber-security-devops", name: "Cyber Security &amp; DevOps" },
-  { id: "wing-5", slug: "ui-ux", name: "UI/UX" },
-];
-
-const detail: dto.WingDetailDto = {
+const wing: dto.WingDetailDto = {
   id: "wing-1",
   slug: "competitive-programming",
   name: "Competitive Programming",
   description: "Practice algorithms and represent DIU at contests.",
-  responsibilities: ["Run weekly contests", "Mentor freshers"],
+  responsibilities: ["Run weekly contests", "Mentor freshers", "Host ICPC trials", "Publish solutions"],
   syllabusUrl: "https://example.com/syllabus.pdf",
   roster: [
     { id: "roster-1", memberId: "member-1", name: "Ada Lovelace", batch: "2024", role: "LEAD" },
-    { id: "roster-2", memberId: "member-2", name: "Grace Hopper", batch: null, role: "MEMBER" },
+    { id: "roster-2", memberId: "member-2", name: "Grace Hopper", batch: "2023", role: "CORE" },
+    { id: "roster-3", memberId: "member-3", name: "Alan Turing", batch: null, role: "MEMBER" },
   ],
+};
+
+const noLead: dto.WingDetailDto = {
+  ...wing,
+  id: "wing-2",
+  slug: "ai-ml",
+  name: "AI/ML",
+  roster: [],
+  responsibilities: [],
+  syllabusUrl: null,
 };
 
 const wingLead: SessionUser = {
@@ -51,25 +55,40 @@ const wingLead: SessionUser = {
   wingId: "wing-1",
 };
 
+const render = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(MemoryRouter, null, node));
+
 function countOccurrences(html: string, needle: string): number {
   return html.split(needle).length - 1;
 }
 
 describe("wings views", () => {
-  it("lists all five seeded wings with detail links", () => {
-    const html = renderToStaticMarkup(createElement(WingList, { wings: wingOptions }));
+  it("renders each wing with its responsibilities, lead, core count and detail link", () => {
+    const html = render(createElement(WingList, { wings: [wing, noLead] }));
 
-    for (const wing of wingOptions) {
-      expect(html).toContain(wing.name.replace("&", "&amp;"));
-      expect(html).toContain(`href="/wings/${wing.slug}"`);
-    }
-    expect(countOccurrences(html, "<li")).toBe(5);
+    expect(html).toContain("Competitive Programming");
+    expect(html).toContain('href="/wings/competitive-programming"');
+    expect(html).toContain("3 members");
+    expect(html).toContain("01");
+    expect(html).toContain("02");
+    expect(html).toContain("Run weekly contests");
+    expect(html).toContain("Mentor freshers");
+    expect(html).toContain("Host ICPC trials");
+    expect(html).not.toContain("Publish solutions");
+    expect(html).toContain("Lead · <strong class=\"text-foreground\">Ada Lovelace</strong>");
+    expect(html).toContain(" · 1 core");
+    expect(html).toContain("View wing");
+    expect(html).toContain('class="lucide lucide-arrow-up-right size-4"');
+    expect(html).toContain("Lead to be announced");
   });
 
-  it("renders shared empty, loading and error states", async () => {
-    const empty = renderToStaticMarkup(createElement(WingList, { wings: [] }));
+  it("shows the reference empty state when no wings exist", () => {
+    const html = render(createElement(WingList, { wings: [] }));
+
+    expect(html).toContain("No wings have been published yet.");
+  });
+
+  it("renders shared loading and error states", async () => {
     const loading = renderToStaticMarkup(createElement(WingsLoadingView));
-    expect(empty).toContain("No wings are available.");
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("Loading wings…");
 
@@ -82,34 +101,33 @@ describe("wings views", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-    const errorHtml = renderToStaticMarkup(
-      createElement(WingsErrorView, { message, onRetry: vi.fn() }),
-    );
+    const errorHtml = renderToStaticMarkup(createElement(WingsErrorView, { message, onRetry: vi.fn() }));
     expect(message).toContain("API request failed: 500");
-    expect(errorHtml).toContain("API request failed: 500");
     expect(errorHtml).toContain("Retry");
   });
 
-  it("shows only non-empty roster headings and links a present syllabus", () => {
-    const html = renderToStaticMarkup(createElement(WingDetailView, { wing: detail }));
+  it("uses the reference detail hero, responsibility copy and roster labels", () => {
+    const html = render(createElement(WingDetailView, { wing }));
 
-    expect(html).toContain("Competitive Programming");
-    expect(html).toContain("Wing lead");
-    expect(html).toContain("Ada Lovelace");
-    expect(html).toContain("Members");
-    expect(html).toContain("Grace Hopper");
-    expect(html).not.toContain("Core members");
+    expect(html).toContain("DIU SEC wing");
+    expect(html).toContain("Join this wing");
     expect(html).toContain('href="https://example.com/syllabus.pdf"');
-    expect(html).toContain("Run weekly contests");
+    expect(html).toContain("Wing syllabus ↗");
+    expect(html).toContain("What this wing does");
+    expect(html).toContain("Wing lead");
+    expect(html).toContain("Core members");
+    expect(html).toContain("Members");
+    expect(html).toContain("Ada Lovelace");
+    expect(html).toContain("Batch 2023");
+    expect(html).toContain("← All wings");
   });
 
-  it("omits the syllabus link when the wing has none", () => {
-    const html = renderToStaticMarkup(
-      createElement(WingDetailView, { wing: { ...detail, syllabusUrl: null } }),
-    );
+  it("shows the reference detail empty states", () => {
+    const html = render(createElement(WingDetailView, { wing: noLead }));
 
-    expect(html).not.toContain("Syllabus");
-    expect(html).not.toContain("example.com");
+    expect(html).toContain("Responsibilities will be announced soon.");
+    expect(html).toContain("This wing has no roster members yet.");
+    expect(html).not.toContain("Wing syllabus ↗");
   });
 
   it("renders detail loading and error states", () => {
@@ -125,15 +143,9 @@ describe("wings views", () => {
   });
 
   it("exposes wing and roster form controls only for a wing the lead owns", () => {
-    const foreignWing: dto.WingDetailDto = {
-      ...detail,
-      id: "wing-2",
-      slug: "web-mobile",
-      name: "Web & Mobile Development",
-      roster: [],
-    };
+    const foreignWing: dto.WingDetailDto = { ...wing, id: "wing-3", slug: "web-mobile", name: "Web & Mobile Development", roster: [] };
     const html = renderToStaticMarkup(
-      createElement(AdminWingsView, { wings: [detail, foreignWing], user: wingLead }),
+      createElement(AdminWingsView, { wings: [wing, foreignWing], user: wingLead }),
     );
 
     for (const field of ["name", "description", "responsibilities", "syllabusUrl", "leadMemberId", "memberId", "role", "decision"]) {

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiGet } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 import { wingsMessageFor } from "./WingsPage";
 
 type DetailState =
@@ -9,74 +11,90 @@ type DetailState =
   | { kind: "ready"; wing: dto.WingDetailDto }
   | { kind: "error"; message: string };
 
-const ROSTER_GROUPS: readonly { role: dto.RosterDto["role"]; heading: string }[] = [
-  { role: "LEAD", heading: "Wing lead" },
-  { role: "CORE", heading: "Core members" },
-  { role: "MEMBER", heading: "Members" },
+const GROUPS: readonly { label: string; roles: readonly dto.RosterDto["role"][] }[] = [
+  { label: "Wing lead", roles: ["LEAD"] },
+  { label: "Core members", roles: ["CORE"] },
+  { label: "Members", roles: ["MEMBER"] },
 ];
 
-/** Module 03 detail: roles are grouped only when the API returns someone in them. */
+/** Module 03 detail: role groups are shown only when someone occupies them. */
 export function WingDetailView({ wing }: { wing: dto.WingDetailDto }) {
   return (
-    <article className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <a href="/wings" className="link-underline font-mono text-xs font-semibold uppercase tracking-wide text-primary">
-          ← All wings
-        </a>
-        <h1 className="page-title mt-3">{wing.name}</h1>
-        <p className="lead-text mt-4">{wing.description}</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero eyebrow="DIU SEC wing" title={wing.name} description={wing.description}>
+        <div className="flex flex-wrap gap-3">
+          <a
+            href="/join"
+            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Join this wing
+          </a>
+          {wing.syllabusUrl ? (
+            <a
+              href={wing.syllabusUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg border border-border bg-background px-5 py-2.5 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Wing syllabus ↗
+            </a>
+          ) : null}
+        </div>
+      </PageHero>
 
-      {wing.responsibilities.length ? (
-        <section className="space-y-3" aria-labelledby="wing-responsibilities-title">
-          <h2 id="wing-responsibilities-title" className="font-heading text-2xl tracking-wide">
-            Responsibilities
-          </h2>
-          <ul className="stagger-in list-disc space-y-2 border-2 border-foreground bg-card p-5 pl-8">
+      <section aria-labelledby="duties-heading" className="space-y-4">
+        <SectionTitle id="duties-heading">What this wing does</SectionTitle>
+        {wing.responsibilities.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            Responsibilities will be announced soon.
+          </p>
+        ) : (
+          <ul className="stagger-in grid gap-3 sm:grid-cols-2">
             {wing.responsibilities.map((item) => (
-              <li key={item}>{item}</li>
+              <li key={item} className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+                {item}
+              </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        )}
+      </section>
 
-      {wing.syllabusUrl ? (
-        <a
-          href={wing.syllabusUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary"
-        >
-          Syllabus
-        </a>
-      ) : null}
+      <section aria-labelledby="roster-heading" className="space-y-5">
+        <SectionTitle id="roster-heading">Roster</SectionTitle>
+        {wing.roster.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+            This wing has no roster members yet.
+          </p>
+        ) : (
+          GROUPS.map((group) => {
+            const people = wing.roster.filter((entry) => group.roles.includes(entry.role));
+            if (people.length === 0) return null;
+            return (
+              <div key={group.label}>
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-primary">{group.label}</h3>
+                <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {people.map((person) => (
+                    <li key={person.id} className="rounded-xl border border-border bg-card px-4 py-3">
+                      <p className="font-medium">{person.name}</p>
+                      {person.batch ? (
+                        <p className="mt-1 text-xs text-muted-foreground">Batch {person.batch}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })
+        )}
+      </section>
 
-      {ROSTER_GROUPS.map(({ role, heading }) => {
-        const members = wing.roster.filter((entry) => entry.role === role);
-        if (members.length === 0) return null;
-        return (
-          <section key={role} className="space-y-3" aria-label={heading}>
-            <h2 className="font-heading text-2xl tracking-wide">{heading}</h2>
-            <ul className="stagger-in grid gap-4 md:grid-cols-2">
-              {members.map((member) => (
-                <li key={member.id} className="border-2 border-foreground bg-card p-4">
-                  <p className="font-semibold">{member.name}</p>
-                  <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                    Batch {member.batch ?? "—"}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-
-      {wing.roster.length === 0 ? (
-        <p className="border-2 border-border bg-muted p-6" role="status">
-          No roster has been published for this wing yet.
-        </p>
-      ) : null}
-    </article>
+      <a
+        href="/wings"
+        className="inline-block rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        ← All wings
+      </a>
+    </div>
   );
 }
 
@@ -108,6 +126,7 @@ export function WingDetailErrorView({ message, onRetry }: { message: string; onR
   );
 }
 
+/** Module 03 detail: the slug comes from the route and the API is authoritative. */
 export function WingDetailPage() {
   const { slug = "" } = useParams();
   const [state, setState] = useState<DetailState>({ kind: "loading" });

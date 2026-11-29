@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { sessionFilterSchema } from "@diu-sec/contracts";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 type CommitteeState =
   | { kind: "loading" }
@@ -12,7 +16,7 @@ export function committeeMessageFor(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-/** Module 02 filter: selecting a year narrows the cards without losing the other options. */
+/** Admin filter: the A-03 form still selects a session by year. */
 export function CommitteeYearFilter({
   years,
   value,
@@ -44,83 +48,6 @@ export function CommitteeYearFilter({
   );
 }
 
-/** Pure card list: the API returns flat members, so the session map supplies the year label. */
-export function CommitteeCards({
-  sessions,
-  members,
-}: {
-  sessions: readonly dto.SessionDto[];
-  members: readonly dto.CommitteeMemberDto[];
-}) {
-  if (members.length === 0) {
-    return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No committee members for this session.
-      </p>
-    );
-  }
-
-  const years = new Map(sessions.map((session) => [session.id, session.year]));
-
-  return (
-    <ul className="stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {members.map((member) => {
-        const links = Object.entries(member.socialLinks ?? {});
-        return (
-          <li key={member.id} className="card-lift border-2 border-foreground bg-card p-5">
-            <div className="flex items-center gap-4">
-              {member.photoUrl ? (
-                <img
-                  src={member.photoUrl}
-                  alt=""
-                  width={64}
-                  height={64}
-                  className="h-16 w-16 border-2 border-foreground object-cover"
-                />
-              ) : null}
-              <div>
-                <h3 className="font-heading text-2xl tracking-wide">{member.name}</h3>
-                <p className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {member.title}
-                </p>
-              </div>
-            </div>
-            <dl className="mt-4 space-y-1 text-sm">
-              <div className="flex gap-2">
-                <dt className="font-mono text-xs uppercase tracking-wide text-muted-foreground">Batch</dt>
-                <dd>{member.batch ?? "—"}</dd>
-              </div>
-              {years.has(member.sessionId) ? (
-                <div className="flex gap-2">
-                  <dt className="font-mono text-xs uppercase tracking-wide text-muted-foreground">Session</dt>
-                  <dd>{years.get(member.sessionId)}</dd>
-                </div>
-              ) : null}
-            </dl>
-            {links.length ? (
-              <ul className="mt-4 flex flex-wrap gap-3">
-                {links.map(([label, url]) => (
-                  <li key={label}>
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="link-underline font-mono text-xs font-semibold uppercase tracking-wide text-primary"
-                    >
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** Shared fetch-error state for the public and admin committee views. */
 export function CommitteeErrorView({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="border-2 border-destructive bg-card p-6" role="alert">
@@ -138,10 +65,128 @@ export function CommitteeErrorView({ message, onRetry }: { message: string; onRe
   );
 }
 
-/** Module 02: one unfiltered read keeps the year options available while filtering locally. */
+function socialLinks(value: unknown): { label: string; url: string }[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([, url]) => typeof url === "string" && url.startsWith("http"))
+    .map(([label, url]) => ({ label, url: url as string }));
+}
+
+export function CommitteeSessions({
+  sessions,
+  selected,
+}: {
+  sessions: readonly dto.SessionDto[];
+  selected: dto.SessionDto | null;
+}) {
+  return (
+    <section aria-labelledby="sessions-heading" className="space-y-4">
+      <SectionTitle id="sessions-heading">Browse sessions</SectionTitle>
+      {sessions.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          No committee sessions have been published yet.
+        </p>
+      ) : (
+        <nav aria-label="Committee sessions" className="flex flex-wrap gap-2">
+          {sessions.map((session) => (
+            <a
+              key={session.id}
+              href={`/committee?year=${session.year}`}
+              aria-current={selected?.id === session.id ? "page" : undefined}
+              className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                selected?.id === session.id
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card hover:bg-muted"
+              }`}
+            >
+              {session.year}
+              {session.isCurrent ? " · current" : ""}
+            </a>
+          ))}
+        </nav>
+      )}
+    </section>
+  );
+}
+
+export function CommitteeMembers({
+  session,
+  members,
+}: {
+  session: dto.SessionDto | null;
+  members: readonly dto.CommitteeMemberDto[];
+}) {
+  return (
+    <section aria-labelledby="members-heading" className="space-y-5">
+      <div>
+        <SectionTitle id="members-heading">
+          {session ? `${session.label} (${session.year})` : "Committee members"}
+        </SectionTitle>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {members.length} {members.length === 1 ? "member" : "members"} in this panel.
+        </p>
+      </div>
+      {members.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+          No committee members have been added to this session yet.
+        </p>
+      ) : (
+        <ul className="stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {members.map((member) => {
+            const links = socialLinks(member.socialLinks);
+            return (
+              <li key={member.id} className="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm">
+                <div className="flex items-start gap-4">
+                  {member.photoUrl ? (
+                    <img
+                      src={member.photoUrl}
+                      alt=""
+                      className="size-16 rounded-xl border border-border object-cover"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="grid size-16 shrink-0 place-items-center rounded-xl bg-muted font-heading text-2xl text-primary"
+                    >
+                      {member.name.slice(0, 1)}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-heading text-xl leading-tight">{member.name}</p>
+                    <p className="mt-1 text-sm font-semibold text-primary">{member.title}</p>
+                    {member.batch ? (
+                      <p className="mt-1 text-xs text-muted-foreground">Batch {member.batch}</p>
+                    ) : null}
+                  </div>
+                </div>
+                {links.length > 0 ? (
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
+                    {links.map((link) => (
+                      <a
+                        key={link.url}
+                        href={link.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-md text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {link.label} ↗
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Module 02: one read keeps every session available while the URL chooses the panel. */
 export function CommitteePage() {
+  const [searchParams] = useSearchParams();
   const [state, setState] = useState<CommitteeState>({ kind: "loading" });
-  const [year, setYear] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -160,25 +205,24 @@ export function CommitteePage() {
   }, [attempt]);
 
   const sessions = state.kind === "ready" ? state.data.sessions : [];
-  const years = [...new Set(sessions.map((session) => session.year))].sort((a, b) => b - a);
+  const parsed = sessionFilterSchema.safeParse({ year: searchParams.get("year") ?? "" });
+  const selected =
+    sessions.find((session) => session.year === (parsed.success ? parsed.data.year : undefined)) ??
+    sessions.find((session) => session.isCurrent) ??
+    sessions[0] ??
+    null;
   const members =
     state.kind === "ready"
-      ? state.data.members.filter((member) => {
-          if (!year) return true;
-          const session = sessions.find((entry) => entry.id === member.sessionId);
-          return session ? String(session.year) === year : false;
-        })
+      ? state.data.members.filter((member) => member.sessionId === selected?.id)
       : [];
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">02 · Committee</p>
-        <h1 className="page-title mt-2">Meet the committee</h1>
-        <p className="lead-text mt-4">
-          The students organising DIU SEC sessions, events and wings — browse the panel for any year.
-        </p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Leadership"
+        title="Executive committee"
+        description="The students who plan the sessions, run the wings and keep every club programme moving. Browse the team by year."
+      />
 
       {state.kind === "loading" ? (
         <div className="space-y-3" aria-live="polite" aria-busy="true">
@@ -188,17 +232,15 @@ export function CommitteePage() {
           ))}
         </div>
       ) : null}
-
       {state.kind === "error" ? (
         <CommitteeErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
       ) : null}
-
       {state.kind === "ready" ? (
         <>
-          <CommitteeYearFilter years={years} value={year} onChange={setYear} />
-          <CommitteeCards sessions={sessions} members={members} />
+          <CommitteeSessions sessions={sessions} selected={selected} />
+          <CommitteeMembers session={selected} members={members} />
         </>
       ) : null}
-    </section>
+    </div>
   );
 }
