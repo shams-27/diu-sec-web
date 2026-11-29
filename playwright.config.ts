@@ -15,6 +15,7 @@ const webServer = {
 
 export default defineConfig({
   testDir: "./e2e",
+  workers: 2,
   use: {
     baseURL: process.env.VISUAL_BASE_URL ?? "http://localhost:5173",
   },
