@@ -1,7 +1,11 @@
 import { NOTICE_CATEGORIES } from "@diu-sec/contracts";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Pin } from "lucide-react";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 type NoticesState =
   | { kind: "loading" }
@@ -19,28 +23,28 @@ export function noticesUrl(category: string): string {
   return trimmed ? `/api/notices?category=${encodeURIComponent(trimmed)}` : "/api/notices";
 }
 
-export function NoticeCategoryFilter({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange?: (category: string) => void;
-}) {
+const chipClass = (active: boolean) =>
+  `rounded-full border px-4 py-2 text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+    active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
+  }`;
+
+export function NoticeCategoryFilter({ value }: { value: string }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter notices by category">
-      {["", ...NOTICE_CATEGORIES].map((category) => (
-        <button
-          key={category || "all"}
-          type="button"
-          value={category}
-          aria-pressed={value === category}
-          onClick={() => onChange?.(category)}
-          className="border-2 border-foreground bg-card px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+    <nav aria-label="Notice categories" className="flex flex-wrap gap-2">
+      <a href="/notices" aria-current={value === "" ? "page" : undefined} className={chipClass(value === "")}>
+        All
+      </a>
+      {NOTICE_CATEGORIES.map((category) => (
+        <a
+          key={category}
+          href={`/notices?category=${category}`}
+          aria-current={value === category ? "page" : undefined}
+          className={chipClass(value === category)}
         >
-          {category || "All"}
-        </button>
+          {category}
+        </a>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -51,33 +55,47 @@ export function isNoticeVisible(notice: dto.NoticeDto, now = Date.now()): boolea
   return true;
 }
 
+const publishedLabel = (publishAt: string) =>
+  new Date(publishAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 /** The API already orders pinned first and then by publish time; cards preserve that order. */
 export function NoticeList({ notices }: { notices: readonly dto.NoticeDto[] }) {
   const visible = notices.filter((notice) => isNoticeVisible(notice));
   if (visible.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No notices have been published yet.
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+        There are no active notices in this category. Check back soon.
       </p>
     );
   }
 
   return (
-    <ul className="stagger-in grid gap-5 md:grid-cols-2">
-      {visible.map((notice) => (
-        <li key={notice.id} className="card-lift space-y-3 border-2 border-foreground bg-card p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="pill">{notice.category}</span>
-            {notice.pinned ? <span className="pill">Pinned</span> : null}
-          </div>
-          <h2 className="font-heading text-2xl tracking-wide">{notice.title}</h2>
-          <p className="whitespace-pre-line text-sm">{notice.body}</p>
-          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-            Published {notice.publishAt?.slice(0, 10) ?? "—"}
-            {notice.expireAt ? ` · Expires ${notice.expireAt.slice(0, 10)}` : ""}
-          </p>
-        </li>
-      ))}
+    <ul className="stagger-in space-y-4">
+      {visible.map((notice) => {
+        const publishedAt = notice.publishAt ?? notice.createdAt;
+        return (
+          <li key={notice.id} className="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="pill">{notice.category}</span>
+              {notice.pinned ? (
+                <span className="pill border-primary/40 text-primary">
+                  <Pin aria-hidden="true" className="mr-1 size-3" />
+                  Pinned
+                </span>
+              ) : null}
+              <time
+                dateTime={publishedAt}
+                aria-label={`Published ${publishedLabel(publishedAt)}`}
+                className="text-xs font-medium text-primary tabular-nums"
+              >
+                {publishedLabel(publishedAt)}
+              </time>
+            </div>
+            <h3 className="mt-3 font-heading text-2xl leading-tight tracking-wide">{notice.title}</h3>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{notice.body}</p>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -112,8 +130,9 @@ export function NoticesErrorView({ message, onRetry }: { message: string; onRetr
 
 /** Module 10: live notices only, pinned first, with an optional category filter. */
 export function NoticesPage() {
+  const [searchParams] = useSearchParams();
+  const category = searchParams.get("category") ?? "";
   const [state, setState] = useState<NoticesState>({ kind: "loading" });
-  const [category, setCategory] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -132,19 +151,23 @@ export function NoticesPage() {
   }, [category, attempt]);
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">10 · Notices</p>
-        <h1 className="page-title mt-2">Notices</h1>
-        <p className="lead-text mt-4">Deadlines, recruitment drives and updates from the club.</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Stay informed"
+        title="Notices"
+        description="Recruitment drives, committee updates, contests and campus announcements — newest first."
+      />
 
-      <NoticeCategoryFilter value={category} onChange={setCategory} />
-      {state.kind === "loading" ? <NoticesLoadingView /> : null}
-      {state.kind === "error" ? (
-        <NoticesErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
-      ) : null}
-      {state.kind === "ready" ? <NoticeList notices={state.notices} /> : null}
-    </section>
+      <NoticeCategoryFilter value={category} />
+
+      <section aria-labelledby="notices-heading" className="space-y-5">
+        <SectionTitle id="notices-heading">{category ? `${category} notices` : "Latest notices"}</SectionTitle>
+        {state.kind === "loading" ? <NoticesLoadingView /> : null}
+        {state.kind === "error" ? (
+          <NoticesErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
+        ) : null}
+        {state.kind === "ready" ? <NoticeList notices={state.notices} /> : null}
+      </section>
+    </div>
   );
 }

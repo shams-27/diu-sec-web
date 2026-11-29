@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -20,6 +21,13 @@ const Lab: dto.FaqDto = {
   order: 2,
 };
 
+const apply: dto.FaqDto = {
+  ...eligible,
+  id: "faq-3",
+  question: "Who can apply for DIU SEC membership?",
+  answer: "Any DIU SWE student with a valid ID.",
+};
+
 function formPayload(): FormData {
   const values = new FormData();
   values.set("name", "  Ayesha  ");
@@ -35,7 +43,7 @@ describe("FAQ and contact views", () => {
     const empty = renderToStaticMarkup(createElement(FaqList, { faqs: [] }));
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("Loading FAQs…");
-    expect(empty).toContain("No FAQs have been published yet.");
+    expect(empty).toContain("No questions have been posted yet. Check back soon.");
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
     let message = "";
@@ -52,23 +60,25 @@ describe("FAQ and contact views", () => {
     expect(errorHtml).toContain("Retry");
   });
 
-  it("renders every FAQ as an accessible disclosure in API order", () => {
-    const html = renderToStaticMarkup(createElement(FaqList, { faqs: [Lab, eligible] }));
+  it("renders every FAQ as an accessible disclosure in display order", () => {
+    const html = renderToStaticMarkup(createElement(FaqList, { faqs: [Lab, eligible, apply] }));
 
-    expect(html.match(/<details/g)).toHaveLength(2);
-    expect(html.match(/<summary/g)).toHaveLength(2);
+    expect(html.match(/<details/g)).toHaveLength(3);
+    expect(html.match(/<summary/g)).toHaveLength(3);
     expect(html).toContain(`>${Lab.question}</summary>`);
     expect(html).toContain(Lab.answer);
     expect(html).toContain(eligible.answer);
-    expect(html.indexOf(Lab.question)).toBeLessThan(html.indexOf(eligible.question));
+    expect(html.indexOf(apply.question)).toBeLessThan(html.indexOf(eligible.question));
+    expect(html.indexOf(eligible.question)).toBeLessThan(html.indexOf(Lab.question));
+    expect(html).toContain('class="card-lift rounded-xl border border-border bg-card p-5 shadow-sm"');
   });
 
-  it("builds a contact payload with the empty honeypot field", () => {
+  it("forwards the honeypot value so the API can reject bots", () => {
     expect(contactPayload(formPayload())).toEqual({
       name: "Ayesha",
       email: "ayesha@diu.edu.bd",
       message: "How do I join the web wing?",
-      website: "",
+      website: "https://spam.example",
     });
   });
 
@@ -77,7 +87,9 @@ describe("FAQ and contact views", () => {
     for (const name of ["name", "email", "message", "website"]) {
       expect(form).toContain(`name="${name}"`);
     }
-    expect(form).toMatch(/<input[^>]*type="hidden"[^>]*name="website"[^>]*value=""/);
+    expect(form).toContain("Website (leave blank)");
+    expect(form).toContain('name="website"');
+    expect(form).toContain('type="text"');
     expect(form).toContain("Send message");
 
     const busy = renderToStaticMarkup(createElement(ContactForm, { busy: true }));
@@ -105,5 +117,25 @@ describe("FAQ and contact views", () => {
     const failed = renderToStaticMarkup(createElement(ContactForm, { error: message }));
     expect(failed).toContain('role="alert"');
     expect(failed).toContain("Message is too short");
+  });
+
+  it("uses the reference FAQ and contact heroes, labels and success copy", () => {
+    const faqSource = readFileSync("src/features/faq/FaqPage.tsx", "utf8");
+    expect(faqSource).toContain('eyebrow="Good to know"');
+    expect(faqSource).toContain('title="Frequently asked questions"');
+    expect(faqSource).toContain("Questions & answers");
+    expect(faqSource).toContain("No questions have been posted yet. Check back soon.");
+
+    const contactSource = readFileSync("src/features/contact/ContactPage.tsx", "utf8");
+    expect(contactSource).toContain('eyebrow="Say hello"');
+    expect(contactSource).toContain('title="Contact us"');
+    expect(contactSource).toContain("Send a message");
+    expect(contactSource).toContain("Thanks — your message is with the club team.");
+
+    const formSource = readFileSync("src/features/contact/ContactForm.tsx", "utf8");
+    expect(formSource).toContain('name="website"');
+    expect(formSource).toContain("Full name");
+    expect(formSource).toContain(">Email<");
+    expect(formSource).toContain("w-full sm:w-auto");
   });
 });

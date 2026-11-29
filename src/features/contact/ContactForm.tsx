@@ -2,8 +2,7 @@ import type { FormEvent } from "react";
 import { ApiError } from "../../shared/api/client";
 
 const fieldClass =
-  "mt-2 w-full border-2 border-foreground bg-card px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+  "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Only the three schema fields leave the browser; the hidden honeypot is always empty. */
 export function contactPayload(values: FormData) {
@@ -14,7 +13,7 @@ export function contactPayload(values: FormData) {
     name: field("name"),
     email: field("email"),
     message: field("message"),
-    website: "",
+    website: field("website"),
   };
 }
 
@@ -34,28 +33,43 @@ export function ContactForm({
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5 sm:p-6" aria-label="Contact form">
-      <label className={labelClass}>
-        Name
-        <input name="name" required minLength={2} maxLength={100} autoComplete="name" className={fieldClass} />
-      </label>
-      <label className={labelClass}>
-        DIU email
-        <input name="email" type="email" required autoComplete="email" className={fieldClass} />
-      </label>
-      <label className={labelClass}>
-        Message
-        <textarea name="message" required minLength={10} maxLength={2000} rows={5} className={fieldClass} />
-      </label>
-      <input type="hidden" name="website" value="" tabIndex={-1} aria-hidden="true" />
+    <form onSubmit={onSubmit} className="grid gap-5 rounded-xl border border-border bg-card p-5 sm:p-7">
+      <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
+        <label htmlFor="contact-website">Website (leave blank)</label>
+        <input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </div>
+      <div>
+        <label htmlFor="name" className="text-sm font-medium">Full name</label>
+        <input
+          id="name"
+          name="name"
+          required
+          minLength={2}
+          maxLength={100}
+          autoComplete="name"
+          className={fieldClass}
+        />
+      </div>
+      <div>
+        <label htmlFor="email" className="text-sm font-medium">Email</label>
+        <input id="email" name="email" type="email" required autoComplete="email" className={fieldClass} />
+      </div>
+      <div>
+        <label htmlFor="message" className="text-sm font-medium">Message</label>
+        <textarea id="message" name="message" rows={6} required minLength={10} maxLength={2000} className={fieldClass} />
+      </div>
+      {error ? (
+        <p role="alert" aria-live="assertive" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
       <button
         type="submit"
         disabled={busy}
-        className="border-2 border-foreground bg-primary px-6 py-3 font-mono text-sm font-bold uppercase tracking-widest text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+        className="group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground hover:bg-primary/80 h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 w-full sm:w-auto"
       >
         {busy ? "Sending…" : "Send message"}
       </button>
-      <p role="alert" aria-live="assertive" className="text-sm text-destructive">{error}</p>
     </form>
   );
 }

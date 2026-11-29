@@ -1,4 +1,5 @@
 import { ALBUM_CATEGORIES } from "@diu-sec/contracts";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -60,7 +61,7 @@ describe("gallery views", () => {
     const empty = renderToStaticMarkup(createElement(AlbumList, { albums: [] }));
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("Loading gallery…");
-    expect(empty).toContain("No gallery albums have been published yet.");
+    expect(empty).toContain("No albums have been added yet. Check back soon.");
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
     let message = "";
@@ -79,11 +80,13 @@ describe("gallery views", () => {
 
   it("renders category chips with aria-pressed and album details", () => {
     const filter = renderToStaticMarkup(createElement(AlbumCategoryFilter, { value: "CONTEST" }));
+    expect(filter).toContain('aria-label="Album categories"');
+    expect(filter).toContain('href="/gallery"');
     for (const category of ALBUM_CATEGORIES) {
-      expect(filter).toContain(`value="${category}"`);
+      expect(filter).toContain(`href="/gallery?category=${category}"`);
     }
-    expect(filter).toContain('value="CONTEST" aria-pressed="true"');
-    expect(filter).toContain('aria-pressed="false"');
+    expect(filter).toContain('href="/gallery?category=CONTEST" aria-current="page"');
+    expect(filter).toContain(">All</a>");
 
     const html = renderToStaticMarkup(createElement(AlbumList, { albums: [album, emptyAlbum] }));
     expect(html).toContain(album.title);
@@ -91,6 +94,8 @@ describe("gallery views", () => {
     expect(html).toContain(`src="${album.coverUrl}"`);
     expect(html).toContain("1 photo");
     expect(html).toContain("No photos yet");
+    expect(html).toContain("View 1 photo");
+    expect(html).toContain('class="card-lift overflow-hidden rounded-2xl border border-border bg-card shadow-sm"');
   });
 
   it("renders the lightbox dialog with controls and photo alt text from captions", () => {
@@ -98,11 +103,13 @@ describe("gallery views", () => {
       createElement(GalleryLightbox, { title: album.title, photos: album.photos }),
     );
     expect(html).toContain("<dialog");
-    expect(html).toContain(`aria-label="${album.title}"`);
-    expect(html).toContain(">Close<");
-    expect(html).toContain(">Previous<");
-    expect(html).toContain(">Next<");
+    expect(html).toContain(`aria-label="${album.title} photos"`);
+    expect(html).toContain('aria-label="Close gallery"');
+    expect(html).toContain("Previous");
+    expect(html).toContain("Next");
+    expect(html).toContain("1 / 1");
     expect(html).toContain(`alt="${photo.caption}"`);
+    expect(html).toContain("<svg");
   });
 
   it("exposes admin album and photo form fields and gates them by role", () => {
@@ -128,4 +135,16 @@ describe("gallery views", () => {
     expect(canWriteGallery({ ...editor, role: "GENERAL_SECRETARY" })).toBe(true);
     expect(canWriteGallery({ ...editor, role: "WING_LEAD" })).toBe(false);
   });
+
+  it("uses the reference gallery hero, category nav and empty copy", () => {
+    const source = readFileSync("src/features/gallery/GalleryPage.tsx", "utf8");
+    expect(source).toContain('eyebrow="Moments"');
+    expect(source).toContain('title="Gallery"');
+    expect(source).toContain('aria-label="Album categories"');
+    expect(source).toContain("All albums");
+    expect(source).toContain("${category} albums");
+    expect(source).toContain("No albums have been added yet. Check back soon.");
+    expect(source).toContain("lg:grid-cols-3");
+  });
+
 });

@@ -1,7 +1,10 @@
 import { ALBUM_CATEGORIES } from "@diu-sec/contracts";
 import { useEffect, useState } from "react";
+import { Images } from "lucide-react";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 import { GalleryLightbox } from "./GalleryLightbox";
 
 type GalleryState =
@@ -20,6 +23,11 @@ export function galleryUrl(category: string): string {
   return trimmed ? `/api/gallery?category=${encodeURIComponent(trimmed)}` : "/api/gallery";
 }
 
+const chipClass = (active: boolean) =>
+  `rounded-full border px-4 py-2 text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+    active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
+  }`;
+
 export function AlbumCategoryFilter({
   value,
   onChange,
@@ -28,28 +36,35 @@ export function AlbumCategoryFilter({
   onChange?: (category: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter albums by category">
-      {["", ...ALBUM_CATEGORIES].map((category) => (
-        <button
-          key={category || "all"}
-          type="button"
-          value={category}
-          aria-pressed={value === category}
-          onClick={() => onChange?.(category)}
-          className="border-2 border-foreground bg-card px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+    <nav aria-label="Album categories" className="flex flex-wrap gap-2">
+      <a
+        href="/gallery"
+        aria-current={value === "" ? "page" : undefined}
+        className={chipClass(value === "")}
+        onClick={onChange ? (event) => { event.preventDefault(); onChange(""); } : undefined}
+      >
+        All
+      </a>
+      {ALBUM_CATEGORIES.map((category) => (
+        <a
+          key={category}
+          href={`/gallery?category=${category}`}
+          aria-current={value === category ? "page" : undefined}
+          className={chipClass(value === category)}
+          onClick={onChange ? (event) => { event.preventDefault(); onChange(category); } : undefined}
         >
-          {category || "All"}
-        </button>
+          {category}
+        </a>
       ))}
-    </div>
+    </nav>
   );
 }
 
 export function AlbumList({ albums }: { albums: readonly dto.GalleryAlbumDto[] }) {
   if (albums.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No gallery albums have been published yet.
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+        No albums have been added yet. Check back soon.
       </p>
     );
   }
@@ -57,24 +72,24 @@ export function AlbumList({ albums }: { albums: readonly dto.GalleryAlbumDto[] }
   return (
     <ul className="stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {albums.map((album) => {
-        const cover = album.coverUrl ?? album.photos[0]?.url ?? null;
+        const cover = album.coverUrl ?? album.photos[0]?.url;
         return (
-          <li key={album.id} className="card-lift overflow-hidden border-2 border-foreground bg-card">
+          <li key={album.id} className="card-lift overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             {cover ? (
-              <img src={cover} alt="" className="aspect-video w-full border-b-2 border-foreground object-cover" />
+              <img src={cover} alt="" className="aspect-video w-full object-cover" />
             ) : (
-              <div className="grid aspect-video place-items-center border-b-2 border-foreground bg-muted font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                No cover
+              <div className="grid aspect-video place-items-center bg-muted">
+                <Images aria-hidden="true" className="size-10 text-primary" />
               </div>
             )}
             <div className="space-y-3 p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="pill">{album.category}</span>
-                <span className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">
                   {album.photos.length} {album.photos.length === 1 ? "photo" : "photos"}
                 </span>
               </div>
-              <h2 className="font-heading text-2xl tracking-wide">{album.title}</h2>
+              <h3 className="font-heading text-2xl leading-tight tracking-wide">{album.title}</h3>
               {album.photos.length > 0 ? (
                 <GalleryLightbox title={album.title} photos={album.photos} />
               ) : (
@@ -93,7 +108,7 @@ export function GalleryLoadingView() {
     <div className="space-y-3" aria-live="polite" aria-busy="true">
       <span className="sr-only">Loading gallery…</span>
       {[0, 1, 2].map((key) => (
-        <div key={key} className="h-40 animate-pulse border-2 border-border bg-muted motion-reduce:animate-none" />
+        <div key={key} className="h-24 animate-pulse border-2 border-border bg-muted motion-reduce:animate-none" />
       ))}
     </div>
   );
@@ -138,19 +153,33 @@ export function GalleryPage() {
   }, [category, attempt]);
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">13 · Gallery</p>
-        <h1 className="page-title mt-2">Gallery</h1>
-        <p className="lead-text mt-4">A look back at orientations, contests and tech fests.</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Moments"
+        title="Gallery"
+        description="A look back at our orientations, contests and tech fests — open an album to browse every photo."
+      />
 
       <AlbumCategoryFilter value={category} onChange={setCategory} />
-      {state.kind === "loading" ? <GalleryLoadingView /> : null}
-      {state.kind === "error" ? (
-        <GalleryErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
-      ) : null}
-      {state.kind === "ready" ? <AlbumList albums={state.albums} /> : null}
-    </section>
+
+      <section aria-labelledby="albums-heading" className="space-y-5">
+        <SectionTitle id="albums-heading">{category ? `${category} albums` : "All albums"}</SectionTitle>
+        {state.kind === "loading" ? <GalleryLoadingView /> : null}
+        {state.kind === "error" ? (
+          <GalleryErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
+        ) : null}
+        {state.kind === "ready" ? (
+          state.albums.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+              {category
+                ? `No ${category} albums have been added yet. Try another filter.`
+                : "No albums have been added yet. Check back soon."}
+            </p>
+          ) : (
+            <AlbumList albums={state.albums} />
+          )
+        ) : null}
+      </section>
+    </div>
   );
 }

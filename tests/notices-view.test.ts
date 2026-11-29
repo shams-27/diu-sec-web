@@ -1,4 +1,5 @@
 import { NOTICE_CATEGORIES } from "@diu-sec/contracts";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -50,7 +51,7 @@ describe("notices views", () => {
     const empty = renderToStaticMarkup(createElement(NoticeList, { notices: [] }));
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("Loading notices…");
-    expect(empty).toContain("No notices have been published yet.");
+    expect(empty).toContain("There are no active notices in this category. Check back soon.");
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
     let message = "";
@@ -73,16 +74,21 @@ describe("notices views", () => {
     expect(html).toContain("Pinned");
     expect(html).toContain("RECRUITMENT");
     expect(html).toContain(pinned.body);
-    expect(html).toContain(pinned.publishAt?.slice(0, 10) ?? "");
+    expect(html).toContain("Published 20 Nov 2026");
+    expect(html).toContain('class="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm"');
+    expect(html).toContain('<svg');
 
     expect(noticesUrl("")).toBe("/api/notices");
     expect(noticesUrl(" CAMPUS ")).toBe("/api/notices?category=CAMPUS");
 
     const filter = renderToStaticMarkup(createElement(NoticeCategoryFilter, { value: "CAMPUS" }));
+    expect(filter).toContain('aria-label="Notice categories"');
+    expect(filter).toContain('href="/notices"');
     for (const category of NOTICE_CATEGORIES) {
-      expect(filter).toContain(`value="${category}"`);
+      expect(filter).toContain(`href="/notices?category=${category}"`);
     }
-    expect(filter).toContain('value="CAMPUS" aria-pressed="true"');
+    expect(filter).toContain('href="/notices?category=CAMPUS" aria-current="page"');
+    expect(filter).not.toContain('aria-pressed');
   });
 
   it("hides expired and future notices from the public list even when the API returns them", () => {
@@ -124,4 +130,15 @@ describe("notices views", () => {
     expect(canWriteNotices(editor)).toBe(true);
     expect(canWriteNotices({ ...editor, role: "WING_LEAD" })).toBe(false);
   });
+
+  it("uses the reference notices hero, category nav and section heading", () => {
+    const source = readFileSync("src/features/notices/NoticesPage.tsx", "utf8");
+    expect(source).toContain('eyebrow="Stay informed"');
+    expect(source).toContain('title="Notices"');
+    expect(source).toContain('aria-label="Notice categories"');
+    expect(source).toContain("Latest notices");
+    expect(source).toContain("${category} notices");
+    expect(source).toContain("There are no active notices in this category. Check back soon.");
+  });
+
 });

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { HOF_CATEGORIES } from "@diu-sec/contracts";
+import { Trophy } from "lucide-react";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 type HallOfFameState =
   | { kind: "loading" }
@@ -19,6 +22,11 @@ export function hallOfFameUrl(category: string): string {
   return trimmed ? `/api/hall-of-fame?category=${encodeURIComponent(trimmed)}` : "/api/hall-of-fame";
 }
 
+const chipClass = (active: boolean) =>
+  `rounded-full border px-4 py-2 text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+    active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
+  }`;
+
 export function HallOfFameCategoryFilter({
   value,
   onChange,
@@ -27,52 +35,66 @@ export function HallOfFameCategoryFilter({
   onChange?: (category: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter hall of fame by category">
-      {["", ...HOF_CATEGORIES].map((category) => (
-        <button
-          key={category || "all"}
-          type="button"
-          value={category}
-          aria-pressed={value === category}
-          onClick={() => onChange?.(category)}
-          className="border-2 border-foreground bg-card px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+    <nav aria-label="Hall of fame categories" className="flex flex-wrap gap-2">
+      <a
+        href="/hall-of-fame"
+        aria-current={value === "" ? "page" : undefined}
+        onClick={onChange ? (event) => { event.preventDefault(); onChange(""); } : undefined}
+        className={chipClass(value === "")}
+      >
+        All
+      </a>
+      {HOF_CATEGORIES.map((category) => (
+        <a
+          key={category}
+          href={`/hall-of-fame?category=${category}`}
+          aria-current={value === category ? "page" : undefined}
+          onClick={onChange ? (event) => { event.preventDefault(); onChange(category); } : undefined}
+          className={chipClass(value === category)}
         >
-          {category || "All"}
-        </button>
+          {category}
+        </a>
       ))}
-    </div>
+    </nav>
   );
 }
 
 export function HallOfFameCards({ entries }: { entries: readonly dto.HallOfFameEntryDto[] }) {
   if (entries.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
         No verified hall of fame entries have been published yet.
       </p>
     );
   }
 
   return (
-    <ul className="stagger-in grid gap-5 md:grid-cols-2">
+    <ul className="stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {entries.map((entry) => (
-        <li key={entry.id} className="card-lift space-y-3 border-2 border-foreground bg-card p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="pill">{entry.category}</span>
-            <span className="pill">{entry.year}</span>
+        <li key={entry.id} className="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <div className="flex items-start gap-4">
+            {entry.imageUrl ? (
+              <img src={entry.imageUrl} alt="" className="size-16 shrink-0 rounded-xl border border-border object-cover" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="grid size-16 shrink-0 place-items-center rounded-xl bg-muted font-heading text-2xl text-primary"
+              >
+                {entry.personName.slice(0, 1)}
+              </span>
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="pill">{entry.category}</span>
+                <span className="text-xs font-medium text-primary tabular-nums">{entry.year}</span>
+              </div>
+              <h3 className="mt-2 font-heading text-xl leading-tight tracking-wide">{entry.personName}</h3>
+              <p className="mt-1 text-sm font-semibold text-primary">{entry.title}</p>
+            </div>
           </div>
-          {entry.imageUrl ? (
-            <img
-              src={entry.imageUrl}
-              alt=""
-              width={480}
-              height={270}
-              className="h-48 w-full border-2 border-foreground object-cover"
-            />
+          {entry.description ? (
+            <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{entry.description}</p>
           ) : null}
-          <h2 className="font-heading text-2xl tracking-wide">{entry.personName}</h2>
-          <p className="font-semibold">{entry.title}</p>
-          {entry.description ? <p className="text-sm text-muted-foreground">{entry.description}</p> : null}
         </li>
       ))}
     </ul>
@@ -112,6 +134,7 @@ export function HallOfFamePage() {
   const [state, setState] = useState<HallOfFameState>({ kind: "loading" });
   const [category, setCategory] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const entries = state.kind === "ready" ? state.entries : [];
 
   useEffect(() => {
     let active = true;
@@ -129,19 +152,28 @@ export function HallOfFamePage() {
   }, [category, attempt]);
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">07 · Hall of fame</p>
-        <h1 className="page-title mt-2">Hall of fame</h1>
-        <p className="lead-text mt-4">Celebrate SEC members who competed, won and led beyond DIU.</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Hall of fame"
+        title="Our achievers"
+        description="Contest finalists, hackathon champions, GSoC selections and alumni who carry the SEC name forward."
+      >
+        <p className="flex items-center gap-2 text-sm font-medium text-primary">
+          <Trophy aria-hidden="true" className="size-4" />
+          {entries.length} verified {entries.length === 1 ? "entry" : "entries"}
+        </p>
+      </PageHero>
 
       <HallOfFameCategoryFilter value={category} onChange={setCategory} />
-      {state.kind === "loading" ? <HallOfFameLoadingView /> : null}
-      {state.kind === "error" ? (
-        <HallOfFameErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
-      ) : null}
-      {state.kind === "ready" ? <HallOfFameCards entries={state.entries} /> : null}
-    </section>
+
+      <section aria-labelledby="entries-heading" className="space-y-5">
+        <SectionTitle id="entries-heading">{category ? `${category} achievers` : "All achievers"}</SectionTitle>
+        {state.kind === "loading" ? <HallOfFameLoadingView /> : null}
+        {state.kind === "error" ? (
+          <HallOfFameErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
+        ) : null}
+        {state.kind === "ready" ? <HallOfFameCards entries={state.entries} /> : null}
+      </section>
+    </div>
   );
 }

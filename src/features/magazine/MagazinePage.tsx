@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { BookOpen } from "lucide-react";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 type MagazineState =
   | { kind: "loading" }
@@ -12,42 +15,51 @@ export function magazineMessageFor(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
+function shortDate(value: string): string {
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function MagazineIssueList({ issues }: { issues: readonly dto.MagazineIssueDto[] }) {
   if (issues.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No magazine issues have been published yet.
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+        No magazine issues have been published yet. Check back soon.
       </p>
     );
   }
 
   return (
-    <ul className="stagger-in grid gap-5 sm:grid-cols-2">
+    <ul className="stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {issues.map((issue) => (
-        <li key={issue.id} className="card-lift space-y-3 border-2 border-foreground bg-card p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="pill">Issue {issue.number}</span>
-            {issue.featured ? <span className="pill">Featured</span> : null}
-          </div>
+        <li key={issue.id} className="card-lift overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           {issue.coverUrl ? (
-            <img
-              src={issue.coverUrl}
-              alt=""
-              width={480}
-              height={270}
-              className="h-48 w-full border-2 border-foreground object-cover"
-            />
-          ) : null}
-          <h2 className="font-heading text-2xl tracking-wide">
-            <a href={`/magazine/${issue.id}`} className="link-underline">
-              {issue.title}
+            <img src={issue.coverUrl} alt="" className="h-44 w-full border-b border-border object-cover" />
+          ) : (
+            <div className="flex h-44 w-full items-center justify-center border-b border-border bg-muted" aria-hidden="true">
+              <BookOpen className="size-10 text-primary" />
+            </div>
+          )}
+          <div className="p-5">
+            <div className="flex flex-wrap gap-2">
+              <span className="pill">Issue {issue.number}</span>
+              {issue.featured ? <span className="pill border-primary/40 text-primary">Featured</span> : null}
+            </div>
+            <h3 className="mt-4 font-heading text-2xl leading-tight tracking-wide">{issue.title}</h3>
+            {issue.publishedAt ? (
+              <p className="mt-2 text-xs font-medium text-primary tabular-nums">{shortDate(issue.publishedAt)}</p>
+            ) : null}
+            <a
+              href={`/magazine/${issue.id}`}
+              className="mt-5 inline-block rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Read this issue →
             </a>
-          </h2>
-          {issue.publishedAt ? (
-            <time dateTime={issue.publishedAt} className="font-mono text-xs uppercase tracking-wide">
-              {issue.publishedAt.slice(0, 10)}
-            </time>
-          ) : null}
+          </div>
         </li>
       ))}
     </ul>
@@ -103,18 +115,21 @@ export function MagazinePage() {
   }, [attempt]);
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">06 · Magazine</p>
-        <h1 className="page-title mt-2">The SEC magazine</h1>
-        <p className="lead-text mt-4">Browse club issues and the articles our members have written.</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Publications"
+        title="DIU SEC magazine"
+        description="Every issue, from first draft to flagship release — written, edited and designed by club members."
+      />
 
-      {state.kind === "loading" ? <MagazineLoadingView /> : null}
-      {state.kind === "error" ? (
-        <MagazineErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
-      ) : null}
-      {state.kind === "ready" ? <MagazineIssueList issues={state.issues} /> : null}
-    </section>
+      <section aria-labelledby="issues-heading" className="space-y-5">
+        <SectionTitle id="issues-heading">All issues</SectionTitle>
+        {state.kind === "loading" ? <MagazineLoadingView /> : null}
+        {state.kind === "error" ? (
+          <MagazineErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
+        ) : null}
+        {state.kind === "ready" ? <MagazineIssueList issues={state.issues} /> : null}
+      </section>
+    </div>
   );
 }

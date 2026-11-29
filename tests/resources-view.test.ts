@@ -1,4 +1,5 @@
 import { RESOURCE_TYPES } from "@diu-sec/contracts";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -74,12 +75,13 @@ describe("resources views", () => {
     expect(resourcesUrl(" ROADMAP ")).toBe("/api/resources?type=ROADMAP");
 
     const filter = renderToStaticMarkup(createElement(ResourceTypeFilter, { value: "ROADMAP" }));
+    expect(filter).toContain('aria-label="Resource types"');
+    expect(filter).toContain('href="/resources"');
     for (const type of RESOURCE_TYPES) {
-      expect(filter).toContain(`value="${type}"`);
+      expect(filter).toContain(`href="/resources?type=${type}"`);
     }
-    expect(filter).toContain('value="ROADMAP" aria-pressed="true"');
-    expect(filter).toContain('aria-pressed="false"');
-    expect(filter).toContain("All");
+    expect(filter).toContain('href="/resources?type=ROADMAP" aria-current="page"');
+    expect(filter).toContain(">All</a>");
   });
 
   it("renders the type pill, tags and a safe external link", () => {
@@ -90,6 +92,23 @@ describe("resources views", () => {
     expect(html).toContain("ROADMAP");
     expect(html).toContain("Beginner");
     expect(html).toContain(`href="${resource.url}" target="_blank" rel="noreferrer"`);
+    expect(html).toContain(`<span class="break-all">${resource.url}</span>`);
+    expect(html).toContain('class="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm"');
+    expect(html).toContain("<svg");
+  });
+
+  it("orders resources by enum type then title like the reference page", () => {
+    const html = renderToStaticMarkup(
+      createElement(ResourceList, {
+        resources: [
+          { ...resource, id: "1", type: "INTERVIEW_GUIDE", title: "Guide", url: "https://github.com/diu-sec/guide" },
+          { ...resource, id: "2", title: "Z sheet", url: "https://github.com/diu-sec/z" },
+          { ...resource, id: "3", title: "A sheet", url: "https://github.com/diu-sec/a" },
+        ],
+      }),
+    );
+    expect(html.indexOf("A sheet")).toBeLessThan(html.indexOf("Z sheet"));
+    expect(html.indexOf("Z sheet")).toBeLessThan(html.indexOf("Guide"));
   });
 
   it("exposes the editor fields with a hidden id and gates them by role", () => {
@@ -126,4 +145,15 @@ describe("resources views", () => {
     expect(html).toContain(`aria-label="Edit ${resource.title}"`);
     expect(html).toContain(">Edit</button>");
   });
+
+  it("uses the reference resources hero, type nav and section heading", () => {
+    const source = readFileSync("src/features/resources/ResourcesPage.tsx", "utf8");
+    expect(source).toContain('eyebrow="Learn together"');
+    expect(source).toContain('title="Resources"');
+    expect(source).toContain('aria-label="Resource types"');
+    expect(source).toContain("All resources");
+    expect(source).toContain("${type} resources");
+    expect(source).toContain("No resources have been added yet. Check back soon.");
+  });
+
 });

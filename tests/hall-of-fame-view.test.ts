@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -76,9 +77,11 @@ describe("hall of fame views", () => {
     expect(hallOfFameUrl("ICPC")).toBe("/api/hall-of-fame?category=ICPC");
 
     const chips = renderToStaticMarkup(createElement(HallOfFameCategoryFilter, { value: "GSOC" }));
-    expect(chips).toContain('value="GSOC"');
-    expect(chips.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(chips).toMatch(/aria-pressed="true"[^>]*value="GSOC"|value="GSOC"[^>]*aria-pressed="true"/);
+    expect(chips).toContain('aria-label="Hall of fame categories"');
+    expect(chips).toContain('href="/hall-of-fame"');
+    expect(chips).toContain('href="/hall-of-fame?category=GSOC" aria-current="page"');
+    expect(chips).toContain(">All</a>");
+    expect(chips).toContain(">GSOC</a>");
   });
 
   it("shows verified entries with year, person, title, description and image", () => {
@@ -92,6 +95,9 @@ describe("hall of fame views", () => {
     expect(html).toContain("Grace Hopper");
     expect(html).toContain("Distinguished alumnus");
     expect(html).not.toContain("undefined");
+    expect(html).toContain('class="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm"');
+    expect(html).toContain('class="size-16 shrink-0 rounded-xl border border-border object-cover"');
+    expect(html).toContain('>G</span>');
   });
 
   it("exposes every A-09 editor field and hides the editor from readers", () => {
@@ -122,4 +128,16 @@ describe("hall of fame views", () => {
     expect(canWriteHallOfFame({ ...admin, role: "WING_LEAD" })).toBe(false);
     expect(canWriteHallOfFame({ ...admin, role: null })).toBe(false);
   });
+
+  it("uses the reference hall of fame hero, category nav and section heading", () => {
+    const source = readFileSync("src/features/hall-of-fame/HallOfFamePage.tsx", "utf8");
+    expect(source).toContain('eyebrow="Hall of fame"');
+    expect(source).toContain('title="Our achievers"');
+    expect(source).toContain('verified {entries.length === 1 ? "entry" : "entries"}');
+    expect(source).toContain('aria-label="Hall of fame categories"');
+    expect(source).toContain("All achievers");
+    expect(source).toContain("${category} achievers");
+    expect(source).toContain("lg:grid-cols-3");
+  });
+
 });

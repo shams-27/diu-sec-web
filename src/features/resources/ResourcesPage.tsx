@@ -1,7 +1,11 @@
 import { RESOURCE_TYPES } from "@diu-sec/contracts";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ExternalLink } from "lucide-react";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 type ResourcesState =
   | { kind: "loading" }
@@ -19,54 +23,69 @@ export function resourcesUrl(type: string): string {
   return trimmed ? `/api/resources?type=${encodeURIComponent(trimmed)}` : "/api/resources";
 }
 
-export function ResourceTypeFilter({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange?: (type: string) => void;
-}) {
+const chipClass = (active: boolean) =>
+  `rounded-full border px-4 py-2 text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+    active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
+  }`;
+
+export function ResourceTypeFilter({ value }: { value: string }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter resources by type">
-      {["", ...RESOURCE_TYPES].map((type) => (
-        <button
-          key={type || "all"}
-          type="button"
-          value={type}
-          aria-pressed={value === type}
-          onClick={() => onChange?.(type)}
-          className="border-2 border-foreground bg-card px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+    <nav aria-label="Resource types" className="flex flex-wrap gap-2">
+      <a href="/resources" aria-current={value === "" ? "page" : undefined} className={chipClass(value === "")}>
+        All
+      </a>
+      {RESOURCE_TYPES.map((type) => (
+        <a
+          key={type}
+          href={`/resources?type=${type}`}
+          aria-current={value === type ? "page" : undefined}
+          className={chipClass(value === type)}
         >
-          {type || "All"}
-        </button>
+          {type}
+        </a>
       ))}
-    </div>
+    </nav>
   );
 }
 
-/** The API already orders resources newest first; cards preserve that order. */
+/** Reference pages show enum order, then title; the public API returns newest first. */
 export function ResourceList({ resources }: { resources: readonly dto.ResourceDto[] }) {
-  if (resources.length === 0) {
+  const ordered = [...resources].sort(
+    (a, b) =>
+      RESOURCE_TYPES.indexOf(a.type as (typeof RESOURCE_TYPES)[number]) -
+        RESOURCE_TYPES.indexOf(b.type as (typeof RESOURCE_TYPES)[number]) ||
+      a.title.localeCompare(b.title),
+  );
+
+  if (ordered.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
         No resources have been published yet.
       </p>
     );
   }
 
   return (
-    <ul className="stagger-in grid gap-5 md:grid-cols-2">
-      {resources.map((resource) => (
-        <li key={resource.id} className="card-lift space-y-3 border-2 border-foreground bg-card p-5">
+    <ul className="stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {ordered.map((resource) => (
+        <li key={resource.id} className="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm">
           <span className="pill">{resource.type}</span>
-          <h2 className="font-heading text-2xl tracking-wide">{resource.title}</h2>
+          <h3 className="mt-3 font-heading text-2xl leading-tight tracking-wide">{resource.title}</h3>
           {resource.tags.length > 0 ? (
-            <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-              {resource.tags.join(" · ")}
-            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {resource.tags.map((tag) => (
+                <span key={tag} className="pill">{tag}</span>
+              ))}
+            </div>
           ) : null}
-          <a href={resource.url} target="_blank" rel="noreferrer" className="link-underline text-primary">
-            Open resource
+          <a
+            href={resource.url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-5 inline-flex max-w-full items-start gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ExternalLink aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span className="break-all">{resource.url}</span>
           </a>
         </li>
       ))}
@@ -104,8 +123,9 @@ export function ResourcesErrorView({ message, onRetry }: { message: string; onRe
 
 /** Module 11: CP sheets, roadmaps, repos and interview guides with an optional type filter. */
 export function ResourcesPage() {
+  const [searchParams] = useSearchParams();
+  const type = searchParams.get("type") ?? "";
   const [state, setState] = useState<ResourcesState>({ kind: "loading" });
-  const [type, setType] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -124,19 +144,31 @@ export function ResourcesPage() {
   }, [type, attempt]);
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">11 · Resources</p>
-        <h1 className="page-title mt-2">Resources</h1>
-        <p className="lead-text mt-4">CP sheets, roadmaps, GitHub repos and interview guides curated by the club.</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Learn together"
+        title="Resources"
+        description="Everything we use to practise, build and get interview-ready — collected in one place."
+      />
 
-      <ResourceTypeFilter value={type} onChange={setType} />
-      {state.kind === "loading" ? <ResourcesLoadingView /> : null}
-      {state.kind === "error" ? (
-        <ResourcesErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
-      ) : null}
-      {state.kind === "ready" ? <ResourceList resources={state.resources} /> : null}
-    </section>
+      <ResourceTypeFilter value={type} />
+
+      <section aria-labelledby="resources-heading" className="space-y-5">
+        <SectionTitle id="resources-heading">{type ? `${type} resources` : "All resources"}</SectionTitle>
+        {state.kind === "loading" ? <ResourcesLoadingView /> : null}
+        {state.kind === "error" ? (
+          <ResourcesErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
+        ) : null}
+        {state.kind === "ready" ? (
+          state.resources.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+              {type ? `No ${type} resources have been added yet. Try another filter.` : "No resources have been added yet. Check back soon."}
+            </p>
+          ) : (
+            <ResourceList resources={state.resources} />
+          )
+        ) : null}
+      </section>
+    </div>
   );
 }

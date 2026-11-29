@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { apiPost } from "../../shared/api/client";
 import { ContactForm, contactMessageFor, contactPayload } from "./ContactForm";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 /** Module 14: public contact form; the API rate-limits, validates, stores and audits messages. */
 export function ContactPage() {
@@ -27,19 +29,23 @@ export function ContactPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">14 · Contact</p>
-        <h1 className="page-title mt-2">Contact us</h1>
-        <p className="lead-text mt-4">Questions about membership, events or the club? Send us a message.</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Say hello"
+        title="Contact us"
+        description="Curious about membership, events or a collaboration? Drop us a note and the club team will get back to you."
+      />
 
-      <ContactForm busy={busy} error={error} onSubmit={(event) => void submit(event)} />
-      {sent ? (
-        <p className="border-2 border-foreground bg-card p-5 font-semibold" role="status">
-          Thanks — your message has been sent.
-        </p>
-      ) : null}
-    </section>
+      <section aria-labelledby="contact-heading" className="space-y-5">
+        <SectionTitle id="contact-heading">Send a message</SectionTitle>
+        {sent ? (
+          <p role="status" className="rounded-xl border border-primary/40 bg-card p-6 text-sm font-medium text-primary">
+            Thanks — your message is with the club team.
+          </p>
+        ) : (
+          <ContactForm busy={busy} error={error} onSubmit={(event) => void submit(event)} />
+        )}
+      </section>
+    </div>
   );
 }

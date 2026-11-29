@@ -1,4 +1,5 @@
 import { SPONSOR_KINDS } from "@diu-sec/contracts";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -67,7 +68,7 @@ describe("partners views", () => {
     const empty = renderToStaticMarkup(createElement(SponsorList, { sponsors: [] }));
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("Loading partners…");
-    expect(empty).toContain("No partners or sponsors have been published yet.");
+    expect(empty).toContain("No partners or sponsors have been announced yet. Check back soon.");
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
     let message = "";
@@ -87,18 +88,21 @@ describe("partners views", () => {
   it("groups sponsors by kind with logos, initial fallbacks and safe external links", () => {
     const html = renderToStaticMarkup(createElement(SponsorList, { sponsors: [advisor, sponsor, partner] }));
 
-    const positions = SPONSOR_KINDS.map((kind) => html.indexOf(`>${kind}</h2>`));
+    const labels = ["Industry partners", "Sponsors", "Faculty advisors"];
+    const positions = labels.map((label) => html.indexOf(`>${label}</h2>`));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions[0]).toBeLessThan(positions[1]);
     expect(positions[1]).toBeLessThan(positions[2]);
 
     expect(html).toContain(`src="${partner.logoUrl}"`);
-    expect(html).toContain(`alt="${partner.name} logo"`);
+    expect(html).toContain('alt=""');
     expect(html).toContain(partner.bio ?? "");
     expect(html).toContain(partner.tier ?? "");
     expect(html).toContain(`href="${partner.websiteUrl}" target="_blank" rel="noreferrer"`);
-    expect(html).toContain('role="img" aria-label="Dr. Rahim logo"');
+    expect(html).toContain(`<span class="break-all">${partner.websiteUrl}</span>`);
+    expect(html).toContain('aria-hidden="true"');
     expect(html).toContain(">D</span>");
+    expect(html).toContain('class="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm"');
   });
 
   it("exposes the sponsor editor fields with a hidden id and gates them by role", () => {
@@ -146,4 +150,15 @@ describe("partners views", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("uses the reference partners hero and grouped section labels", () => {
+    const source = readFileSync("src/features/partners/PartnersPage.tsx", "utf8");
+    expect(source).toContain('eyebrow="Our community"');
+    expect(source).toContain('title="Partners & sponsors"');
+    expect(source).toContain("Industry partners");
+    expect(source).toContain("Faculty advisors");
+    expect(source).toContain("No partners or sponsors have been announced yet. Check back soon.");
+    expect(source).toContain("lg:grid-cols-3");
+  });
+
 });

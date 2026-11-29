@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Download } from "lucide-react";
 import { apiGet } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 import { magazineMessageFor } from "./MagazinePage";
 
 type IssueState =
@@ -17,71 +20,67 @@ export function splitArticleBody(body: string): string[] {
     .filter(Boolean);
 }
 
+function longDate(value: string): string {
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function MagazineIssueDetailView({ issue }: { issue: dto.MagazineIssueDetailDto }) {
   return (
-    <article className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <a href="/magazine" className="link-underline font-mono text-xs font-semibold uppercase tracking-wide text-primary">
-          ← All issues
-        </a>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <span className="pill">Issue {issue.number}</span>
-          {issue.featured ? <span className="pill">Featured</span> : null}
+    <div className="space-y-8">
+      <PageHero eyebrow={`Issue ${issue.number}`} title={issue.title}>
+        <div className="flex flex-wrap items-center gap-3">
+          {issue.pdfUrl ? (
+            <a
+              href={issue.pdfUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Download aria-hidden="true" className="size-4" />
+              Download issue PDF
+            </a>
+          ) : null}
+          {issue.publishedAt ? (
+            <p className="text-sm font-medium text-primary tabular-nums">Published {longDate(issue.publishedAt)}</p>
+          ) : null}
         </div>
-        <h1 className="page-title mt-3">{issue.title}</h1>
-        {issue.publishedAt ? (
-          <time dateTime={issue.publishedAt} className="mt-4 block font-mono text-xs uppercase tracking-wide">
-            {issue.publishedAt.slice(0, 10)}
-          </time>
-        ) : null}
-      </header>
+      </PageHero>
 
-      {issue.coverUrl ? (
-        <img
-          src={issue.coverUrl}
-          alt=""
-          width={960}
-          height={540}
-          className="w-full border-2 border-foreground object-cover"
-        />
-      ) : null}
-      {issue.pdfUrl ? (
-        <a
-          href={issue.pdfUrl}
-          download
-          className="inline-block border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary"
-        >
-          Download PDF
-        </a>
-      ) : null}
-
-      <section className="space-y-6" aria-labelledby="issue-articles-title">
-        <h2 id="issue-articles-title" className="font-heading text-2xl tracking-wide">
-          Articles
-        </h2>
+      <section aria-labelledby="articles-heading" className="space-y-5">
+        <SectionTitle id="articles-heading">In this issue</SectionTitle>
         {issue.articles.length === 0 ? (
-          <p className="border-2 border-border bg-muted p-6" role="status">
-            No articles have been approved for this issue yet.
+          <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+            Articles for this issue are being prepared. You can still download the full PDF above.
           </p>
         ) : (
-          <div className="space-y-6">
+          <ul className="space-y-5">
             {issue.articles.map((article) => (
-              <article key={article.id} className="space-y-3 border-2 border-foreground bg-card p-5">
+              <li key={article.id} className="card-lift rounded-2xl border border-border bg-card p-6 shadow-sm">
                 <h3 className="font-heading text-2xl tracking-wide">{article.title}</h3>
-                {article.authorName ? (
-                  <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">By {article.authorName}</p>
-                ) : null}
-                {splitArticleBody(article.body).map((paragraph, index) => (
-                  <p key={index} className="leading-relaxed">
-                    {paragraph}
-                  </p>
-                ))}
-              </article>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-primary">{article.authorName}</p>
+                <div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
+                  {splitArticleBody(article.body).map((paragraph, index) => (
+                    <p key={index} className="whitespace-pre-wrap">{paragraph}</p>
+                  ))}
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
-    </article>
+
+      <a
+        href="/magazine"
+        className="inline-block rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        ← All issues
+      </a>
+    </div>
   );
 }
 
@@ -141,12 +140,12 @@ export function MagazineIssuePage() {
   }, [issueId, attempt]);
 
   return (
-    <section className="space-y-8">
+    <div className="space-y-8">
       {state.kind === "loading" ? <MagazineIssueLoadingView /> : null}
       {state.kind === "error" ? (
         <MagazineIssueErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
       ) : null}
       {state.kind === "ready" ? <MagazineIssueDetailView issue={state.issue} /> : null}
-    </section>
+    </div>
   );
 }

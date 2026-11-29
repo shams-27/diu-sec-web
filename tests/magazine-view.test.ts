@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -58,7 +59,7 @@ describe("magazine views", () => {
     const empty = renderToStaticMarkup(createElement(MagazineIssueList, { issues: [] }));
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("Loading magazine…");
-    expect(empty).toContain("No magazine issues have been published yet.");
+    expect(empty).toContain("No magazine issues have been published yet. Check back soon.");
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
     let message = "";
@@ -97,7 +98,7 @@ describe("magazine views", () => {
       createElement(MagazineIssueDetailView, { issue: { ...issue, articles: [article] } }),
     );
     expect(html).toContain(`href="${issue.pdfUrl}"`);
-    expect(html).toContain("Download PDF");
+    expect(html).toContain("Download issue PDF");
     expect(html).toContain("First paragraph.");
     expect(html).toContain("Second paragraph.");
     expect(html).toContain("Third paragraph.");
@@ -107,7 +108,7 @@ describe("magazine views", () => {
     const empty = renderToStaticMarkup(
       createElement(MagazineIssueDetailView, { issue: { ...issue, articles: [] } }),
     );
-    expect(empty).toContain("No articles have been approved for this issue yet.");
+    expect(empty).toContain("Articles for this issue are being prepared. You can still download the full PDF above.");
   });
 
   it("renders issue detail loading and error states", () => {
@@ -190,4 +191,28 @@ describe("magazine views", () => {
 
     expect(dataUrl).toBe("data:application/pdf;base64,AAAA");
   });
+
+  it("uses the reference magazine hero, issue cards and article layout", () => {
+    const source = readFileSync("src/features/magazine/MagazinePage.tsx", "utf8");
+    expect(source).toContain('eyebrow="Publications"');
+    expect(source).toContain('title="DIU SEC magazine"');
+    expect(source).toContain("All issues");
+    expect(source).toContain("Read this issue →");
+    expect(source).toContain("lg:grid-cols-3");
+
+    const detailSource = readFileSync("src/features/magazine/MagazineIssuePage.tsx", "utf8");
+    expect(detailSource).toContain("Download issue PDF");
+    expect(detailSource).toContain("Published ");
+    expect(detailSource).toContain("In this issue");
+
+    const html = renderToStaticMarkup(
+      createElement(MagazineIssueDetailView, { issue: { ...issue, articles: [article] } }),
+    );
+    expect(html).toContain("Published 20 November 2026");
+    expect(html).toContain("First paragraph.");
+    expect(html).toContain("Second paragraph.");
+    expect(html).toContain("Third paragraph.");
+    expect(html).toContain("← All issues");
+  });
+
 });

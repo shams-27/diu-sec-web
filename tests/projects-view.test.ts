@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -76,10 +77,13 @@ describe("projects views", () => {
     expect(projectsUrl("React")).toBe("/api/projects?tag=React");
     expect(projectsUrl("C++ & AI")).toBe("/api/projects?tag=C%2B%2B%20%26%20AI");
 
-    const filter = renderToStaticMarkup(createElement(ProjectTagFilter, { tag: "React" }));
-    expect(filter).toContain('name="tag"');
-    expect(filter.match(/name="tag"/g)).toHaveLength(1);
-    expect(filter).toContain('value="React"');
+    const filter = renderToStaticMarkup(createElement(ProjectTagFilter, { tags: ["React", "web"], tag: "React" }));
+    expect(filter).toContain('aria-label="Project tags"');
+    expect(filter).toContain('href="/projects"');
+    expect(filter).toContain('href="/projects?tag=React" aria-current="page"');
+    expect(filter).toContain(">All</a>");
+    expect(filter).toContain(">web</a>");
+    expect(filter).not.toContain('name="tag"');
   });
 
   it("marks featured projects and links GitHub, demo and contributors", () => {
@@ -92,6 +96,9 @@ describe("projects views", () => {
     expect(html).toContain("Grace Hopper");
     expect(html).toContain(project.title);
     expect(html).toContain(featured.title);
+    expect(html).toContain('class="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm"');
+    expect(html).toContain("Source code");
+    expect(html).toContain("By Ada Lovelace, Grace Hopper");
   });
 
   it("exposes every editor field and hides the editor from readers", () => {
@@ -140,4 +147,15 @@ describe("projects views", () => {
     expect(canWriteProjects(null)).toBe(false);
     expect(canWriteProjects({ ...admin, role: null })).toBe(false);
   });
+
+  it("uses the reference projects hero, tag nav and empty/filter copy", () => {
+    const source = readFileSync("src/features/projects/ProjectsPage.tsx", "utf8");
+    expect(source).toContain('eyebrow="Built by SEC"');
+    expect(source).toContain('title="Projects"');
+    expect(source).toContain('aria-label="Project tags"');
+    expect(source).toContain("Featured and recent projects");
+    expect(source).toContain("Projects tagged ${tag}");
+    expect(source).toContain("No approved projects have been published yet. Check back soon.");
+  });
+
 });

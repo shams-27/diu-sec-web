@@ -1,12 +1,21 @@
 import { SPONSOR_KINDS } from "@diu-sec/contracts";
 import { useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
+import { PageHero } from "../../shared/ui/PageHero";
+import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 type PartnersState =
   | { kind: "loading" }
   | { kind: "ready"; sponsors: dto.SponsorDto[] }
   | { kind: "error"; message: string };
+
+const kindLabels: Record<(typeof SPONSOR_KINDS)[number], string> = {
+  PARTNER: "Industry partners",
+  SPONSOR: "Sponsors",
+  FACULTY_ADVISOR: "Faculty advisors",
+};
 
 export function partnersMessageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -17,8 +26,8 @@ export function partnersMessageFor(error: unknown, fallback: string): string {
 export function SponsorList({ sponsors }: { sponsors: readonly dto.SponsorDto[] }) {
   if (sponsors.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No partners or sponsors have been published yet.
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+        No partners or sponsors have been announced yet. Check back soon.
       </p>
     );
   }
@@ -30,34 +39,39 @@ export function SponsorList({ sponsors }: { sponsors: readonly dto.SponsorDto[] 
         if (group.length === 0) return null;
         const headingId = `sponsors-${kind.toLowerCase()}`;
         return (
-          <section key={kind} aria-labelledby={headingId} className="space-y-4">
-            <h2 id={headingId} className="section-title break-words">
-              {kind}
-            </h2>
-            <ul className="stagger-in grid gap-5 sm:grid-cols-2">
+          <section key={kind} aria-labelledby={headingId} className="space-y-5">
+            <SectionTitle id={headingId}>{kindLabels[kind]}</SectionTitle>
+            <ul className="stagger-in grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {group.map((sponsor) => (
-                <li key={sponsor.id} className="card-lift space-y-3 border-2 border-foreground bg-card p-5">
-                  <div className="flex items-center gap-4">
+                <li key={sponsor.id} className="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm">
+                  <div className="flex items-start gap-4">
                     {sponsor.logoUrl ? (
-                      <img
-                        src={sponsor.logoUrl}
-                        alt={`${sponsor.name} logo`}
-                        width={64}
-                        height={64}
-                        className="h-16 w-16 border-2 border-foreground bg-background object-contain"
-                      />
+                      <img src={sponsor.logoUrl} alt="" className="size-16 shrink-0 rounded-xl border border-border object-contain p-1" />
                     ) : (
-                      <span role="img" aria-label={`${sponsor.name} logo`} className="flex h-16 w-16 items-center justify-center border-2 border-foreground bg-muted font-heading text-3xl">{sponsor.name.charAt(0).toUpperCase()}</span>
+                      <span
+                        aria-hidden="true"
+                        className="grid size-16 shrink-0 place-items-center rounded-xl bg-muted font-heading text-2xl text-primary"
+                      >
+                        {sponsor.name.slice(0, 1)}
+                      </span>
                     )}
-                    <div>
-                      <h3 className="font-heading text-2xl tracking-wide">{sponsor.name}</h3>
-                      {sponsor.tier ? <span className="pill">{sponsor.tier}</span> : null}
+                    <div className="min-w-0">
+                      <h3 className="font-heading text-xl leading-tight tracking-wide">{sponsor.name}</h3>
+                      {sponsor.tier ? <p className="mt-1 text-sm font-semibold text-primary">{sponsor.tier}</p> : null}
                     </div>
                   </div>
-                  {sponsor.bio ? <p className="text-sm text-muted-foreground">{sponsor.bio}</p> : null}
+                  {sponsor.bio ? (
+                    <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{sponsor.bio}</p>
+                  ) : null}
                   {sponsor.websiteUrl ? (
-                    <a href={sponsor.websiteUrl} target="_blank" rel="noreferrer" className="link-underline text-primary">
-                      Visit website
+                    <a
+                      href={sponsor.websiteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-5 inline-flex max-w-full items-start gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ExternalLink aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                      <span className="break-all">{sponsor.websiteUrl}</span>
                     </a>
                   ) : null}
                 </li>
@@ -119,18 +133,18 @@ export function PartnersPage() {
   }, [attempt]);
 
   return (
-    <section className="space-y-8">
-      <header className="hero-surface border-2 border-foreground p-6 sm:p-10">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">12 · Partners</p>
-        <h1 className="page-title mt-2">Partners &amp; sponsors</h1>
-        <p className="lead-text mt-4">The industry partners, sponsors and faculty advisors behind the club.</p>
-      </header>
+    <div className="space-y-10">
+      <PageHero
+        eyebrow="Our community"
+        title="Partners & sponsors"
+        description="The organisations and Department of SWE faculty who back our events, projects and members."
+      />
 
       {state.kind === "loading" ? <PartnersLoadingView /> : null}
       {state.kind === "error" ? (
         <PartnersErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
       ) : null}
       {state.kind === "ready" ? <SponsorList sponsors={state.sponsors} /> : null}
-    </section>
+    </div>
   );
 }
