@@ -10,6 +10,9 @@ describe("admin member CSV export", () => {
     expect(source).toContain("Apply filters");
     expect(source).toContain("Review applications and manage digital member ID cards.");
     expect(source).toContain("No applications match these filters yet.");
+    expect(source).toContain('className="w-fit rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2"');
+    expect(source).toContain('className="rounded-md border border-border px-3 py-1 text-xs font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"');
+    expect(source).toContain('<td className="px-3 py-2">{member.status}</td>');
   });
 
   it("applies a review decision only on submit, not on select change", () => {

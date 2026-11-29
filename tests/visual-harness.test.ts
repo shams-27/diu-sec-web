@@ -64,6 +64,27 @@ describe("visual harness", () => {
     expect(spec).toContain("addCookies");
   });
 
+  it("fails closed when a visual route returns an error page", () => {
+    const spec = source("e2e/visual.spec.ts");
+    for (const fragment of [
+      "const response = await page.goto",
+      "expect(response?.ok()).toBe(true)",
+      'page.getByText("Something went wrong")',
+    ]) {
+      expect(spec).toContain(fragment);
+    }
+  });
+
+  it("keeps captures read-only by blocking the export prefetch", () => {
+    const spec = source("e2e/visual.spec.ts");
+    for (const fragment of [
+      'page.route("**/api/admin/members/export*"',
+      "route.abort()",
+    ]) {
+      expect(spec).toContain(fragment);
+    }
+  });
+
   it("provides distinct reference and SPA admin cookies plus the API URL", () => {
     vi.stubEnv("REFERENCE_ADMIN_COOKIE", "reference-cookie-value");
     vi.stubEnv("AUTH_SECRET", "harness-secret");

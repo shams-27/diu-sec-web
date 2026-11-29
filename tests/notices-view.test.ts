@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
-  isNoticeVisible,
   NoticeCategoryFilter,
   NoticeList,
   NoticesErrorView,
@@ -91,20 +90,11 @@ describe("notices views", () => {
     expect(filter).not.toContain('aria-pressed');
   });
 
-  it("hides expired and future notices from the public list even when the API returns them", () => {
-    const now = Date.parse("2026-11-28T12:00:00.000Z");
-    const expired: dto.NoticeDto = { ...regular, id: "notice-expired", title: "Expired notice", expireAt: "2026-11-28T11:00:00.000Z" };
-    const future: dto.NoticeDto = { ...regular, id: "notice-future", title: "Future notice", publishAt: "2099-01-01T10:00:00.000Z", expireAt: null };
-
-    expect(isNoticeVisible(pinned, now)).toBe(true);
-    expect(isNoticeVisible(expired, now)).toBe(false);
-    expect(isNoticeVisible(future, now)).toBe(false);
-    expect(isNoticeVisible({ ...expired, expireAt: "2026-11-28T12:00:00.000Z" }, now)).toBe(false);
-
-    const html = renderToStaticMarkup(createElement(NoticeList, { notices: [expired, pinned, future] }));
+  it("renders the live notices supplied by the API without a second client-clock filter", () => {
+    const html = renderToStaticMarkup(createElement(NoticeList, { notices: [pinned, regular] }));
     expect(html).toContain(pinned.title);
-    expect(html).not.toContain(expired.title);
-    expect(html).not.toContain(future.title);
+    expect(html).toContain(regular.title);
+    expect(html.indexOf(pinned.title)).toBeLessThan(html.indexOf(regular.title));
   });
 
   it("names each admin notice Edit button after its notice", () => {

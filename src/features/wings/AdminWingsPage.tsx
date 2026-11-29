@@ -6,7 +6,7 @@ import { wingsMessageFor } from "./WingsPage";
 
 type AdminWingsState =
   | { kind: "loading" }
-  | { kind: "ready"; wings: dto.WingDetailDto[] }
+  | { kind: "ready"; wings: dto.WingDetailDto[]; members: dto.EligibleMemberDto[] }
   | { kind: "error"; message: string };
 
 const inputClass =
@@ -29,10 +29,12 @@ function field(form: FormData, key: string): string {
 
 function AdminWingCard({
   wing,
+  members,
   canWrite,
   onSaved,
 }: {
   wing: dto.WingDetailDto;
+  members: readonly dto.EligibleMemberDto[];
   canWrite: boolean;
   onSaved?: () => void;
 }) {
@@ -108,8 +110,13 @@ function AdminWingCard({
             Responsibilities (one per line) <textarea name="responsibilities" defaultValue={wing.responsibilities.join("\n")} rows={3} className={`mt-1 w-full ${inputClass}`} />
           </label>
           <label className="text-xs font-medium sm:col-span-2">
-            Lead member ID
-            <input name="leadMemberId" defaultValue={lead?.memberId ?? ""} className={`mt-1 w-full ${inputClass}`} />
+            Wing lead
+            <select name="leadMemberId" defaultValue={lead?.memberId ?? ""} className={`mt-1 w-full ${inputClass}`}>
+              <option value="">No lead</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>{member.name}{member.batch ? ` · ${member.batch}` : ""}</option>
+              ))}
+            </select>
           </label>
           <button type="submit" disabled={!canWrite || busy} className={`w-fit ${buttonClass} sm:col-span-2`}>Save wing</button>
         </form>
@@ -133,7 +140,7 @@ function AdminWingCard({
                 <tr key={entry.id} className="border-t border-border">
                   <td className="px-3 py-2">
                     {entry.name}
-                    <span className="block text-xs text-muted-foreground">{entry.batch ?? "—"}</span>
+                    <span className="block text-xs text-muted-foreground">{entry.batch ?? "—"} · {entry.status}</span>
                   </td>
                   <td className="px-3 py-2">
                     <form
@@ -195,9 +202,13 @@ function AdminWingCard({
       >
         <input type="hidden" name="wingId" value={wing.id} />
         <input type="hidden" name="decision" value="ADD" />
-        <label className="text-xs font-medium">
-          Add approved member ID
-          <input name="memberId" required className={`mt-1 block ${inputClass}`} />
+        <label className="text-xs font-medium">Add approved member
+          <select name="memberId" required className={`mt-1 block ${inputClass}`}>
+            <option value="">Choose a member</option>
+            {members
+              .filter((member) => !wing.roster.some((entry) => entry.memberId === member.id))
+              .map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+          </select>
         </label>
         <label className="text-xs font-medium">
           Role
@@ -235,10 +246,12 @@ function AdminWingCard({
 /** A-04: a wing lead gets only their own wing from the API and write controls for that wing alone. */
 export function AdminWingsView({
   wings,
+  members,
   user,
   onSaved,
 }: {
   wings: readonly dto.WingDetailDto[];
+  members: readonly dto.EligibleMemberDto[];
   user: SessionUser | null;
   onSaved?: () => void;
 }) {
@@ -256,6 +269,7 @@ export function AdminWingsView({
         <AdminWingCard
           key={wing.id}
           wing={wing}
+          members={members}
           canWrite={canWriteWing(user, wing.id)}
           onSaved={onSaved}
         />
@@ -302,7 +316,7 @@ export function AdminWingsPage() {
     setState({ kind: "loading" });
     apiGet<dto.WingsPageDto>("/api/admin/wings")
       .then((data) => {
-        if (active) setState({ kind: "ready", wings: data.wings });
+        if (active) setState({ kind: "ready", wings: data.wings, members: data.members });
       })
       .catch((error: unknown) => {
         if (active) setState({ kind: "error", message: adminWingsMessageFor(error, "Could not load wings") });
@@ -332,6 +346,7 @@ export function AdminWingsPage() {
       {state.kind === "ready" ? (
         <AdminWingsView
           wings={state.wings}
+          members={state.members}
           user={user}
           onSaved={() => setAttempt((value) => value + 1)}
         />

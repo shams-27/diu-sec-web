@@ -135,7 +135,10 @@ export function AdminMembersPage() {
             </select>
           </label>
         )}
-        <button type="submit" className={`w-fit ${buttonClass} sm:col-span-2`}>
+        <button
+          type="submit"
+          className="w-fit rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2"
+        >
           Apply filters
         </button>
       </form>
@@ -187,7 +190,7 @@ export function AdminMembersPage() {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{member.studentId}</td>
                   <td className="px-3 py-2">{state.wings.get(member.wingPrefId ?? "") ?? "—"}</td>
-                  <td className="px-3 py-2"><span className="pill">{member.status}</span></td>
+                  <td className="px-3 py-2">{member.status}</td>
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{member.memberCardNo ?? "—"}</td>
                   <td className="px-3 py-2">
                     {canReview ? (
@@ -214,7 +217,7 @@ export function AdminMembersPage() {
                         <button
                           type="submit"
                           disabled={busy}
-                          className={`${buttonClass} px-3 py-1 text-xs`}
+                          className="rounded-md border border-border px-3 py-1 text-xs font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           Apply
                         </button>

@@ -9,7 +9,6 @@ import {
   EventsLoadingView,
   SeatCounter,
   eventsMessageFor,
-  filterEventsByTab,
 } from "../src/features/events/EventsPage";
 import {
   EventDetailErrorView,
@@ -26,8 +25,6 @@ import { CheckInView, submitCheckIn } from "../src/features/events/AdminCheckInP
 import { apiGet, ApiError } from "../src/shared/api/client";
 import type { dto, SessionUser } from "../src/shared/contracts";
 
-const NOW = new Date("2026-12-01T00:00:00.000Z");
-
 const upcoming: dto.EventDto = {
   id: "event-1",
   type: "HACKATHON",
@@ -42,28 +39,6 @@ const upcoming: dto.EventDto = {
   status: "PUBLISHED",
   wingId: "wing-1",
   wingName: "Competitive Programming",
-};
-
-const past: dto.EventDto = {
-  ...upcoming,
-  id: "event-2",
-  type: "WORKSHOP",
-  slug: "web-workshop-2025",
-  title: "Web Workshop 2025",
-  syllabus: null,
-  startsAt: "2025-11-10T09:00:00.000Z",
-  endsAt: "2025-11-10T17:00:00.000Z",
-  capacity: 20,
-  seatsTaken: 20,
-};
-
-const ongoing: dto.EventDto = {
-  ...upcoming,
-  id: "event-3",
-  slug: "ongoing-hackathon",
-  title: "Ongoing Hackathon",
-  startsAt: "2026-11-30T09:00:00.000Z",
-  endsAt: "2026-12-02T17:00:00.000Z",
 };
 
 const registration: dto.RegistrationDto = {
@@ -94,10 +69,7 @@ const wingLead: SessionUser = {
 };
 
 describe("events views", () => {
-  it("filters upcoming and past tabs on the client", () => {
-    expect(filterEventsByTab([past, upcoming], "upcoming", NOW).map((event) => event.slug)).toEqual([upcoming.slug]);
-    expect(filterEventsByTab([past, upcoming], "past", NOW).map((event) => event.slug)).toEqual([past.slug]);
-
+  it("renders the event period tabs", () => {
     const tabs = renderToStaticMarkup(createElement(EventTabs, { tab: "past" }));
     expect(tabs).toContain('aria-label="Event periods"');
     expect(tabs).toContain('href="/events?tab=upcoming"');
@@ -106,12 +78,23 @@ describe("events views", () => {
     expect(tabs).toContain(">past</a>");
   });
 
-  it("keeps a started, ongoing event in the upcoming tab and sorts by start time", () => {
-    expect(filterEventsByTab([upcoming, past, ongoing], "upcoming", NOW).map((event) => event.slug)).toEqual([
-      ongoing.slug,
-      upcoming.slug,
-    ]);
-    expect(filterEventsByTab([upcoming, past, ongoing], "past", NOW).map((event) => event.slug)).toEqual([past.slug]);
+  it("renders the API tab arrays without client-clock filtering", () => {
+    const source = readFileSync("src/features/events/EventsPage.tsx", "utf8");
+    expect(source).toContain('apiGet<dto.EventsPageDto>("/api/events?tab=upcoming")');
+    expect(source).toContain('apiGet<dto.EventsPageDto>("/api/events?tab=past")');
+    expect(source).toContain("events: { upcoming: upcoming.events, past: past.events }");
+    expect(source).toContain("<EventList events={state.events[tab]} tab={tab} />");
+    expect(source).not.toContain("filterEventsByTab");
+
+    const apiUpcoming = {
+      ...upcoming,
+      id: "event-3",
+      slug: "started-but-api-upcoming",
+      startsAt: "2026-11-29T13:36:00.000Z",
+      endsAt: "2026-11-29T14:36:00.000Z",
+    };
+    const html = renderToStaticMarkup(createElement(EventList, { events: [apiUpcoming] }));
+    expect(html).toContain(`href="/events/${apiUpcoming.slug}"`);
   });
 
   it("renders shared loading, empty and retryable error states", async () => {
@@ -337,7 +320,7 @@ describe("events views", () => {
 
   it("submits the token that is shown in the check-in field", () => {
     const source = readFileSync("src/features/events/AdminCheckInPage.tsx", "utf8");
-    expect(source).toContain('setToken(registrations.registrations[0]?.qrToken ?? "");');
+    expect(source).not.toContain('setToken(registrations.registrations[0]?.qrToken ?? "");');
     expect(source).toContain("value={token}");
     expect(source).not.toContain("resolvedToken");
     expect(source).toContain("const code = token.trim();");

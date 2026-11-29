@@ -6,7 +6,7 @@ import { SectionTitle } from "../../shared/ui/SectionTitle";
 
 type EventsState =
   | { kind: "loading" }
-  | { kind: "ready"; events: dto.EventDto[] }
+  | { kind: "ready"; events: Record<EventTab, dto.EventDto[]> }
   | { kind: "error"; message: string };
 
 export type EventTab = "upcoming" | "past";
@@ -14,25 +14,6 @@ export type EventTab = "upcoming" | "past";
 export function eventsMessageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
   return error instanceof Error ? error.message : fallback;
-}
-
-/** Both API tabs are fetched once; switching tabs only filters the loaded rows. */
-export function filterEventsByTab(
-  events: readonly dto.EventDto[],
-  tab: EventTab,
-  now: Date = new Date(),
-): dto.EventDto[] {
-  return events
-    .filter((event) => {
-      const upcoming =
-        new Date(event.startsAt).getTime() >= now.getTime() ||
-        event.endsAt === null ||
-        new Date(event.endsAt).getTime() >= now.getTime();
-      return tab === "upcoming" ? upcoming : !upcoming;
-    })
-    .sort((a, b) =>
-      tab === "upcoming" ? a.startsAt.localeCompare(b.startsAt) : b.startsAt.localeCompare(a.startsAt),
-    );
 }
 
 function shortDate(value: string): string {
@@ -170,7 +151,7 @@ export function EventsPage() {
       apiGet<dto.EventsPageDto>("/api/events?tab=past"),
     ])
       .then(([upcoming, past]) => {
-        if (active) setState({ kind: "ready", events: [...upcoming.events, ...past.events] });
+        if (active) setState({ kind: "ready", events: { upcoming: upcoming.events, past: past.events } });
       })
       .catch((error: unknown) => {
         if (active) setState({ kind: "error", message: eventsMessageFor(error, "Could not load events") });
@@ -197,12 +178,12 @@ export function EventsPage() {
           <EventsErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
         ) : null}
         {state.kind === "ready" ? (
-          state.events.length === 0 ? (
+          state.events[tab].length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
               No {tab} events yet. Check back soon.
             </p>
           ) : (
-            <EventList events={filterEventsByTab(state.events, tab)} tab={tab} />
+            <EventList events={state.events[tab]} tab={tab} />
           )
         ) : null}
       </section>

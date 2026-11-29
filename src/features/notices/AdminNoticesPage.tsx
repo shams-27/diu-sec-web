@@ -8,7 +8,7 @@ import { NoticesErrorView, NoticesLoadingView, noticesMessageFor } from "./Notic
 
 type AdminState =
   | { kind: "loading" }
-  | { kind: "ready"; notices: dto.NoticeDto[] }
+  | { kind: "ready"; notices: dto.NoticeDto[]; nowIso: string }
   | { kind: "error"; message: string };
 
 const inputClass =
@@ -42,11 +42,13 @@ function field(form: FormData, key: string): string {
 /** A-10 editor: datetimes are UTC; an empty expiry preserves the stored value. */
 export function AdminNoticeForm({
   notice,
+  nowIso,
   canWrite = true,
   busy = false,
   onSubmit,
 }: {
   notice?: dto.NoticeDto | null;
+  nowIso?: string;
   canWrite?: boolean;
   busy?: boolean;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
@@ -112,7 +114,7 @@ export function AdminNoticeForm({
           name="publishAt"
           type="datetime-local"
           required
-          defaultValue={notice ? local(notice.publishAt) : local(new Date().toISOString())}
+          defaultValue={notice ? local(notice.publishAt) : local(nowIso ?? new Date().toISOString())}
           disabled={busy}
           className={inputClass}
         />
@@ -174,9 +176,9 @@ export function AdminNoticesPage() {
     let active = true;
     setState({ kind: "loading" });
     setActionError(null);
-    apiGet<{ notices: dto.NoticeDto[] }>("/api/admin/notices")
+    apiGet<dto.NoticeAdminDto>("/api/admin/notices")
       .then((data) => {
-        if (active) setState({ kind: "ready", notices: data.notices });
+        if (active) setState({ kind: "ready", notices: data.notices, nowIso: data.nowIso });
       })
       .catch((error: unknown) => {
         if (active) setState({ kind: "error", message: noticesMessageFor(error, "Could not load the notices") });
@@ -214,7 +216,7 @@ export function AdminNoticesPage() {
     }
   }
 
-  const now = Date.now();
+  const now = state.kind === "ready" ? Date.parse(state.nowIso) : 0;
 
   return (
     <div className="space-y-8">
@@ -239,7 +241,12 @@ export function AdminNoticesPage() {
         <>
           <section className="rounded-2xl border border-border bg-card p-4 card-lift sm:p-5">
             <h2 className="font-heading text-2xl tracking-wide">New notice</h2>
-            <AdminNoticeForm canWrite={canWrite} busy={busy} onSubmit={(event) => void save(event)} />
+            <AdminNoticeForm
+              canWrite={canWrite}
+              busy={busy}
+              nowIso={state.nowIso}
+              onSubmit={(event) => void save(event)}
+            />
           </section>
 
           <section className="space-y-4">

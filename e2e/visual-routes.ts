@@ -83,6 +83,18 @@ async function firstValue(path: string, listKey: string | null, field: string, a
   return value;
 }
 
+/** e2e throwaway events have no syllabus; the dialog route needs a seeded record. */
+async function eventWithSyllabus(): Promise<string> {
+  const data = await getJson("/api/events?tab=upcoming");
+  const event = rows((data as { events?: unknown }).events).find((item) => {
+    const syllabus = item.syllabus;
+    return typeof syllabus === "object" && syllabus !== null && Object.keys(syllabus).length > 0;
+  });
+  const slug = event?.slug;
+  if (typeof slug !== "string" || !slug) throw new Error("No event with a syllabus is available from /api/events");
+  return slug;
+}
+
 const resolved = new Map<string, Promise<string>>();
 
 /** Detail URLs come from the seeded API so reference and SPA screenshots use the same record. */
@@ -92,7 +104,7 @@ export function resolveVisualPath(path: string): Promise<string> {
   const pending = (async () => {
     let value: string | null = null;
     if (path === "/wings/:slug") value = await firstValue("/api/wings", "wings", "slug");
-    else if (path === "/events/:slug") value = await firstValue("/api/events?tab=upcoming", "events", "slug");
+    else if (path === "/events/:slug") value = await eventWithSyllabus();
     else if (path === "/magazine/:issueId") value = await firstValue("/api/magazine", "issues", "id");
     else if (path === "/verify/:certId") value = await firstValue("/api/admin/certificates", null, "certId", true);
     else if (path === "/join/:memberId") value = await firstValue("/api/admin/members", "members", "id", true);

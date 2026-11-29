@@ -48,20 +48,12 @@ export function NoticeCategoryFilter({ value }: { value: string }) {
   );
 }
 
-/** Defence in depth: the API filters too, but a cached or stale response must not show stale notices. */
-export function isNoticeVisible(notice: dto.NoticeDto, now = Date.now()): boolean {
-  if (notice.publishAt && Date.parse(notice.publishAt) > now) return false;
-  if (notice.expireAt && Date.parse(notice.expireAt) <= now) return false;
-  return true;
-}
-
 const publishedLabel = (publishAt: string) =>
   new Date(publishAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** The API already orders pinned first and then by publish time; cards preserve that order. */
 export function NoticeList({ notices }: { notices: readonly dto.NoticeDto[] }) {
-  const visible = notices.filter((notice) => isNoticeVisible(notice));
-  if (visible.length === 0) {
+  if (notices.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
         There are no active notices in this category. Check back soon.
@@ -71,7 +63,7 @@ export function NoticeList({ notices }: { notices: readonly dto.NoticeDto[] }) {
 
   return (
     <ul className="stagger-in space-y-4">
-      {visible.map((notice) => {
+      {notices.map((notice) => {
         const publishedAt = notice.publishAt ?? notice.createdAt;
         return (
           <li key={notice.id} className="card-lift rounded-2xl border border-border bg-card p-5 shadow-sm">

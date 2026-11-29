@@ -36,7 +36,7 @@ export function CheckInView({
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <div className="space-y-8">
+    <>
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-05 · Attendance</p>
         <h1 className="mt-2 font-heading text-4xl tracking-wide">Check-in: {event.title}</h1>
@@ -92,7 +92,7 @@ export function CheckInView({
           ) : null}
         </section>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -151,7 +151,6 @@ export function AdminCheckInPage() {
       .then(([event, registrations]) => {
         if (active) {
           setState({ kind: "ready", event, registrations: registrations.registrations });
-          setToken(registrations.registrations[0]?.qrToken ?? "");
         }
       })
       .catch((cause: unknown) => {
@@ -189,7 +188,7 @@ export function AdminCheckInPage() {
   }
 
   return (
-    <section className="space-y-8">
+    <div className="space-y-8">
       {state.kind === "loading" ? <AdminCheckInLoadingView /> : null}
       {state.kind === "error" ? (
         <AdminCheckInErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
@@ -218,6 +217,6 @@ export function AdminCheckInPage() {
           onSubmit={(formEvent) => void checkIn(formEvent)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }

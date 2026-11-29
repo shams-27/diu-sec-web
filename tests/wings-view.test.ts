@@ -31,11 +31,17 @@ const wing: dto.WingDetailDto = {
   responsibilities: ["Run weekly contests", "Mentor freshers", "Host ICPC trials", "Publish solutions"],
   syllabusUrl: "https://example.com/syllabus.pdf",
   roster: [
-    { id: "roster-1", memberId: "member-1", name: "Ada Lovelace", batch: "2024", role: "LEAD" },
-    { id: "roster-2", memberId: "member-2", name: "Grace Hopper", batch: "2023", role: "CORE" },
-    { id: "roster-3", memberId: "member-3", name: "Alan Turing", batch: null, role: "MEMBER" },
+    { id: "roster-1", memberId: "member-1", name: "Ada Lovelace", batch: "2024", status: "APPROVED", role: "LEAD" },
+    { id: "roster-2", memberId: "member-2", name: "Grace Hopper", batch: "2023", status: "APPROVED", role: "CORE" },
+    { id: "roster-3", memberId: "member-3", name: "Alan Turing", batch: null, status: "PENDING", role: "MEMBER" },
   ],
 };
+
+const eligibleMembers: dto.WingsPageDto["members"] = [
+  { id: "member-1", name: "Ada Lovelace", batch: "2024" },
+  { id: "member-2", name: "Grace Hopper", batch: "2023" },
+  { id: "member-4", name: "Katherine Johnson", batch: null },
+];
 
 const noLead: dto.WingDetailDto = {
   ...wing,
@@ -144,7 +150,7 @@ describe("wings views", () => {
   it("exposes wing and roster form controls only for a wing the lead owns", () => {
     const foreignWing: dto.WingDetailDto = { ...wing, id: "wing-3", slug: "web-mobile", name: "Web & Mobile Development", roster: [] };
     const html = renderToStaticMarkup(
-      createElement(AdminWingsView, { wings: [wing, foreignWing], user: wingLead }),
+      createElement(AdminWingsView, { wings: [wing, foreignWing], members: eligibleMembers, user: wingLead }),
     );
 
     for (const field of ["name", "description", "responsibilities", "syllabusUrl", "leadMemberId", "memberId", "role", "decision"]) {
@@ -159,21 +165,29 @@ describe("wings views", () => {
     expect(adminSource).toContain("Edit wing details, assign a lead and maintain the core roster.");
     expect(adminSource).toContain("No wings are available to you yet.");
 
-    const html = renderToStaticMarkup(createElement(AdminWingsView, { wings: [wing], user: wingLead }));
+    const html = renderToStaticMarkup(createElement(AdminWingsView, { wings: [wing], members: eligibleMembers, user: wingLead }));
     expect(html).toContain("Lead · Ada Lovelace");
     expect(html).toContain("3 roster members");
+    expect(html).toContain("Wing lead");
+    expect(html).toContain('<option value="">No lead</option>');
+    expect(html).toContain('>Ada Lovelace · 2024</option>');
+    expect(html).toContain("2024 · APPROVED");
+    expect(html).toContain("— · PENDING");
+    expect(html).toContain("Add approved member");
+    expect(html).toContain('<option value="">Choose a member</option>');
+    expect(html).toContain('>Katherine Johnson</option>');
     expect(html).toContain('<table class="w-full min-w-[560px] text-left text-sm">');
     for (const column of ["Member", "Role", "Update", "Remove"]) {
       expect(html).toContain(`>${column}</th>`);
     }
 
-    const emptyRoster = renderToStaticMarkup(createElement(AdminWingsView, { wings: [noLead], user: wingLead }));
+    const emptyRoster = renderToStaticMarkup(createElement(AdminWingsView, { wings: [noLead], members: eligibleMembers, user: wingLead }));
     expect(emptyRoster).toContain("No roster members yet.");
   });
 
   it("renders admin loading, empty and error states", () => {
     const loading = renderToStaticMarkup(createElement(AdminWingsLoadingView));
-    const empty = renderToStaticMarkup(createElement(AdminWingsView, { wings: [], user: wingLead }));
+    const empty = renderToStaticMarkup(createElement(AdminWingsView, { wings: [], members: eligibleMembers, user: wingLead }));
     const error = renderToStaticMarkup(
       createElement(AdminWingsErrorView, { message: "Forbidden", onRetry: vi.fn() }),
     );

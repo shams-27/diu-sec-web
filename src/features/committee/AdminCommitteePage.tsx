@@ -619,7 +619,7 @@ export function AdminCommitteePage() {
                 </section>
                 <AdminCommitteeForm
                   sessions={sessions}
-                  values={{ ...form, sessionId: form.sessionId || selected.id }}
+                  values={{ ...form, sessionId: form.sessionId || selected.id, order: form.order || String(members.length) }}
                   canWrite={canWrite}
                   onField={change}
                   onSaveMember={(event) => void saveMember(new FormData(event.currentTarget))}
