@@ -37,13 +37,15 @@ import { WingDetailPage } from "../features/wings/WingDetailPage";
 import { WingsPage } from "../features/wings/WingsPage";
 import { AdminShell } from "../shared/shell/AdminShell";
 import { PublicShell } from "../shared/shell/PublicShell";
+import { RouteTransition } from "../shared/shell/RouteTransition";
 import { ProtectedRoute } from "./ProtectedRoute";
 
 // Public routes inside PublicShell; admin routes gated by ProtectedRoute + AdminShell.
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
+      <RouteTransition>
+        <Routes>
         <Route
           path="/"
           element={
@@ -364,7 +366,8 @@ export function AppRouter() {
             </ProtectedRoute>
           }
         />
-      </Routes>
+        </Routes>
+      </RouteTransition>
     </BrowserRouter>
   );
 }
