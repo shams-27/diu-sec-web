@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { apiGet, apiPost } from "../../shared/api/client";
 import { useSession } from "../../shared/auth/use-session";
 import type { dto } from "../../shared/contracts";
-import { CommitteeErrorView, CommitteeYearFilter, committeeMessageFor } from "./CommitteePage";
+import { CommitteeErrorView, committeeMessageFor } from "./CommitteePage";
 
 type AdminState =
   | { kind: "loading" }
@@ -11,13 +13,12 @@ type AdminState =
 
 type SessionDecision = "ARCHIVE" | "UNARCHIVE" | "SET_CURRENT";
 
-const SESSION_ACTIONS: readonly { decision: SessionDecision; label: string }[] = [
-  { decision: "ARCHIVE", label: "Archive" },
-  { decision: "UNARCHIVE", label: "Unarchive" },
-  { decision: "SET_CURRENT", label: "Set current" },
-];
+const inputClass =
+  "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const buttonClass =
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** One editable object drives both native forms; empty means "create". */
+/** One editable object drives the add-member form; empty means "create". */
 export interface AdminCommitteeFormValues {
   id: string;
   sessionId: string;
@@ -25,8 +26,7 @@ export interface AdminCommitteeFormValues {
   title: string;
   batch: string;
   photoUrl: string;
-  githubUrl: string;
-  linkedinUrl: string;
+  socialLinks: string;
   order: string;
   year: string;
   label: string;
@@ -39,294 +39,293 @@ export const emptyCommitteeForm: AdminCommitteeFormValues = {
   title: "",
   batch: "",
   photoUrl: "",
-  githubUrl: "",
-  linkedinUrl: "",
+  socialLinks: "",
   order: "",
   year: "",
   label: "",
 };
 
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
-const buttonClass =
-  "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
-
-/** A-03 forms: session creation plus member add/edit with a portrait upload. */
+/** A-03 add-member panel: native fields; the parent posts the validated contract to the API. */
 export function AdminCommitteeForm({
   sessions,
   values,
   canWrite = true,
   onField,
-  onCreateSession,
   onSaveMember,
   onUpload,
-  onCancel,
 }: {
   sessions: readonly dto.SessionDto[];
   values: AdminCommitteeFormValues;
   canWrite?: boolean;
   onField?: (field: keyof AdminCommitteeFormValues, value: string) => void;
-  onCreateSession?: (event: FormEvent<HTMLFormElement>) => void;
   onSaveMember?: (event: FormEvent<HTMLFormElement>) => void;
   onUpload?: (file: File) => void;
-  onCancel?: () => void;
 }) {
-  return (
-    <section className="grid gap-6 lg:grid-cols-2" aria-label="Committee editor">
-      <form onSubmit={onCreateSession} className="space-y-4 border-2 border-foreground bg-card p-5">
-        <h2 className="font-heading text-2xl tracking-wide">Executive session</h2>
-        <label className={labelClass}>
-          Year
-          <input
-            name="year"
-            type="number"
-            min={2000}
-            max={2100}
-            required
-            disabled={!canWrite}
-            value={values.year}
-            onChange={(event) => onField?.("year", event.target.value)}
-            className={fieldClass}
-          />
-        </label>
-        <label className={labelClass}>
-          Label
-          <input
-            name="label"
-            required
-            disabled={!canWrite}
-            value={values.label}
-            onChange={(event) => onField?.("label", event.target.value)}
-            className={fieldClass}
-          />
-        </label>
-        <button type="submit" disabled={!canWrite || !onCreateSession} className={buttonClass}>
-          Add session
-        </button>
-      </form>
+  const selected = sessions.find((entry) => entry.id === values.sessionId);
+  void onField;
 
-      <form onSubmit={onSaveMember} className="space-y-4 border-2 border-foreground bg-card p-5">
-        <h2 className="font-heading text-2xl tracking-wide">{values.id ? "Edit member" : "Add member"}</h2>
-        <label className={labelClass}>
-          Session
-          <select
-            name="sessionId"
-            required
-            disabled={!canWrite}
-            value={values.sessionId}
-            onChange={(event) => onField?.("sessionId", event.target.value)}
-            className={fieldClass}
-          >
-            <option value="">Choose a session</option>
-            {sessions.map((session) => (
-              <option key={session.id} value={session.id}>
-                {session.year} — {session.label}
-              </option>
-            ))}
-          </select>
+  return (
+    <section className="rounded-xl border border-border bg-card p-5">
+      <h2 className="font-heading text-2xl tracking-wide">Add a member</h2>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSaveMember?.(event);
+        }}
+        className="mt-4 grid gap-3 sm:grid-cols-2"
+      >
+        <input type="hidden" name="sessionId" value={values.sessionId} />
+        <input type="hidden" name="year" value={values.year || selected?.year || ""} />
+        <input type="hidden" name="label" value={values.label || selected?.label || ""} />
+        <input type="hidden" name="photoUrl" value={values.photoUrl} />
+        <label className="text-xs font-medium">
+          Name <input name="name" required defaultValue={values.name} className={`mt-1 w-full ${inputClass}`} />
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>
-            Name
-            <input
-              name="name"
-              required
-              disabled={!canWrite}
-              value={values.name}
-              onChange={(event) => onField?.("name", event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-          <label className={labelClass}>
-            Title
-            <input
-              name="title"
-              required
-              disabled={!canWrite}
-              value={values.title}
-              onChange={(event) => onField?.("title", event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-          <label className={labelClass}>
-            Batch
-            <input
-              name="batch"
-              disabled={!canWrite}
-              value={values.batch}
-              onChange={(event) => onField?.("batch", event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-          <label className={labelClass}>
-            Order
-            <input
-              name="order"
-              type="number"
-              min={0}
-              disabled={!canWrite}
-              value={values.order}
-              onChange={(event) => onField?.("order", event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-        </div>
-        <label className={labelClass}>
-          Photo URL
-          <input
-            name="photoUrl"
-            disabled={!canWrite}
-            value={values.photoUrl}
-            onChange={(event) => onField?.("photoUrl", event.target.value)}
-            className={fieldClass}
-          />
+        <label className="text-xs font-medium">
+          Title <input name="title" required defaultValue={values.title} className={`mt-1 w-full ${inputClass}`} />
         </label>
-        <label className={labelClass}>
-          Portrait
+        <label className="text-xs font-medium">
+          Batch <input name="batch" defaultValue={values.batch} className={`mt-1 w-full ${inputClass}`} />
+        </label>
+        <label className="text-xs font-medium">
+          Order <input name="order" type="number" min={0} defaultValue={values.order} className={`mt-1 w-full ${inputClass}`} />
+        </label>
+        <label className="text-xs font-medium sm:col-span-2">
+          Portrait (jpg/png/webp, ≤ 5 MB)
           <input
+            name="photo"
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            disabled={!canWrite}
+            className={`mt-1 w-full ${inputClass}`}
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) onUpload?.(file);
             }}
-            className="mt-2 w-full text-sm disabled:opacity-60"
           />
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>
-            GitHub URL
-            <input
-              name="githubUrl"
-              type="url"
-              disabled={!canWrite}
-              value={values.githubUrl}
-              onChange={(event) => onField?.("githubUrl", event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-          <label className={labelClass}>
-            LinkedIn URL
-            <input
-              name="linkedinUrl"
-              type="url"
-              disabled={!canWrite}
-              value={values.linkedinUrl}
-              onChange={(event) => onField?.("linkedinUrl", event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={!canWrite || !onSaveMember} className={buttonClass}>
-            {values.id ? "Save member" : "Add member"}
-          </button>
-          {values.id && onCancel ? (
-            <button type="button" onClick={onCancel} className="border-2 border-foreground bg-card px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide">
-              Cancel edit
-            </button>
-          ) : null}
-        </div>
+        <label className="text-xs font-medium sm:col-span-2">
+          Social links JSON
+          <input
+            name="socialLinks"
+            placeholder='{"linkedin":"https://…"}'
+            defaultValue={values.socialLinks}
+            className={`mt-1 w-full ${inputClass}`}
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={!canWrite}
+          className="w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2 disabled:opacity-60"
+        >
+          Add member
+        </button>
       </form>
     </section>
   );
 }
 
-/** A-03 roster: up/down buttons post the whole ordered id list for the active session. */
+/** Drag rows or use the arrow buttons; the resulting ids are posted to the reorder API. */
+export function CommitteeReorder({
+  sessionId,
+  items,
+  onSave,
+}: {
+  sessionId: string;
+  items: { id: string; name: string; title: string }[];
+  onSave?: (ids: string[]) => void;
+}) {
+  const [ids, setIds] = useState(items.map((item) => item.id));
+  const [dragging, setDragging] = useState<string | null>(null);
+  const byId = new Map(items.map((item) => [item.id, item]));
+
+  const move = (index: number, delta: number) => {
+    const next = [...ids];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setIds(next);
+  };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave?.(ids);
+      }}
+      className="rounded-xl border border-border bg-card p-4"
+    >
+      <input type="hidden" name="sessionId" value={sessionId} />
+      <input type="hidden" name="ids" value={JSON.stringify(ids)} />
+      <p className="text-sm font-semibold">Panel order</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Drag a row or use the arrow buttons (keyboard friendly), then save.
+      </p>
+      <ul className="mt-3 space-y-2">
+        {ids.map((id, index) => (
+          <li
+            key={id}
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.setData("text/plain", id);
+              setDragging(id);
+            }}
+            onDragEnd={() => setDragging(null)}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const source = event.dataTransfer.getData("text/plain") || dragging;
+              setDragging(null);
+              if (!source || source === id) return;
+              const next = ids.filter((entry) => entry !== source);
+              next.splice(next.indexOf(id), 0, source);
+              setIds(next);
+            }}
+            className={`flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm ${
+              dragging === id ? "opacity-60" : ""
+            }`}
+          >
+            <GripVertical aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">
+              <strong>{byId.get(id)?.name}</strong>
+              <span className="ml-2 text-xs text-muted-foreground">{byId.get(id)?.title}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => move(index, -1)}
+              aria-label={`Move ${byId.get(id)?.name} up`}
+              className="rounded p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowUp aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => move(index, 1)}
+              aria-label={`Move ${byId.get(id)?.name} down`}
+              className="rounded p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowDown aria-hidden="true" className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="submit"
+        className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Save order
+      </button>
+    </form>
+  );
+}
+
+/** A-03 panel table with inline edit, remove and a separate reorder control. */
 export function AdminCommitteeRoster({
   members,
-  canWrite = true,
+  session,
   onEdit,
   onDelete,
-  onMove,
 }: {
   members: readonly dto.CommitteeMemberDto[];
-  canWrite?: boolean;
-  onEdit?: (member: dto.CommitteeMemberDto) => void;
+  session: dto.SessionDto;
+  onEdit?: (form: FormData) => void;
   onDelete?: (id: string) => void;
-  onMove?: (id: string, offset: -1 | 1) => void;
 }) {
   if (members.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No committee members in this session.
+      <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        No members in this panel yet — add the first one below.
       </p>
     );
   }
 
   return (
-    <ol className="stagger-in space-y-3" aria-label="Reorder committee members">
-      {members.map((member, index) => (
-        <li key={member.id} className="flex flex-wrap items-center gap-4 border-2 border-foreground bg-card p-4">
-          <span className="font-mono text-sm text-muted-foreground">{index + 1}</span>
-          <div className="min-w-48 flex-1">
-            <p className="font-semibold">{member.name}</p>
-            <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-              {member.title} · {member.batch ?? "No batch"}
-            </p>
-          </div>
-          {canWrite ? (
-            <div className="flex flex-wrap gap-2">
-              {onMove ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label={`Move ${member.name} up`}
-                    disabled={index === 0}
-                    onClick={() => onMove(member.id, -1)}
-                    className="border-2 border-foreground bg-card px-3 py-1 font-mono text-sm disabled:opacity-50"
+    <div className="overflow-x-auto rounded-xl border border-border">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="bg-muted text-xs uppercase tracking-wide">
+          <tr>
+            <th scope="col" className="px-3 py-2">Member</th>
+            <th scope="col" className="px-3 py-2">Title</th>
+            <th scope="col" className="px-3 py-2">Batch</th>
+            <th scope="col" className="px-3 py-2">Edit</th>
+            <th scope="col" className="px-3 py-2">Remove</th>
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((member) => (
+            <tr key={member.id} className="border-t border-border align-top">
+              <td className="px-3 py-2">
+                {member.name}
+                {member.photoUrl ? (
+                  <span className="ml-2 text-xs text-primary">photo</span>
+                ) : null}
+              </td>
+              <td className="px-3 py-2">{member.title}</td>
+              <td className="px-3 py-2">{member.batch ?? "—"}</td>
+              <td className="px-3 py-2">
+                <details>
+                  <summary className="cursor-pointer text-xs font-semibold text-primary">Edit</summary>
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      onEdit?.(new FormData(event.currentTarget));
+                    }}
+                    className="mt-2 grid gap-2 sm:grid-cols-2"
                   >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${member.name} down`}
-                    disabled={index === members.length - 1}
-                    onClick={() => onMove(member.id, 1)}
-                    className="border-2 border-foreground bg-card px-3 py-1 font-mono text-sm disabled:opacity-50"
-                  >
-                    ↓
-                  </button>
-                </>
-              ) : null}
-              {onEdit ? (
-                <button type="button" onClick={() => onEdit(member)} className={buttonClass}>
-                  Edit
-                </button>
-              ) : null}
-              {onDelete ? (
-                <button
-                  type="button"
-                  aria-label={`Delete ${member.name}`}
-                  onClick={() => onDelete(member.id)}
-                  className="border-2 border-destructive bg-card px-3 py-1 font-mono text-sm font-semibold uppercase tracking-wide text-destructive"
+                    <input type="hidden" name="id" value={member.id} />
+                    <input type="hidden" name="sessionId" value={session.id} />
+                    <input name="name" defaultValue={member.name} aria-label="Name" className={inputClass} />
+                    <input name="title" defaultValue={member.title} aria-label="Title" className={inputClass} />
+                    <input name="batch" defaultValue={member.batch ?? ""} aria-label="Batch" className={inputClass} />
+                    <input name="order" type="number" min={0} defaultValue={member.order} aria-label="Order" className={inputClass} />
+                    <input
+                      name="photoUrl"
+                      defaultValue={typeof member.photoUrl === "string" ? member.photoUrl : ""}
+                      aria-label="Photo URL"
+                      className={`${inputClass} sm:col-span-2`}
+                    />
+                    <input
+                      name="socialLinks"
+                      defaultValue={JSON.stringify(member.socialLinks ?? {})}
+                      aria-label="Social links JSON"
+                      className={`${inputClass} sm:col-span-2`}
+                    />
+                    <button type="submit" className={buttonClass}>Save</button>
+                  </form>
+                </details>
+              </td>
+              <td className="px-3 py-2">
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    onDelete?.(member.id);
+                  }}
                 >
-                  Delete
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            <span className="font-mono text-xs text-muted-foreground">Read only</span>
-          )}
-        </li>
-      ))}
-    </ol>
+                  <input type="hidden" name="id" value={member.id} />
+                  <button type="submit" className="text-xs font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    Remove
+                  </button>
+                </form>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 /** A-03: session/member CRUD and ordering; API RBAC remains the authoritative guard. */
 export function AdminCommitteePage() {
-  const { state: session } = useSession();
+  const { state: sessionState } = useSession();
   const canWrite =
-    session.kind === "ready" &&
-    (session.user?.role === "SUPER_ADMIN" || session.user?.role === "GENERAL_SECRETARY");
+    sessionState.kind === "ready" &&
+    (sessionState.user?.role === "SUPER_ADMIN" || sessionState.user?.role === "GENERAL_SECRETARY");
 
   const [state, setState] = useState<AdminState>({ kind: "loading" });
-  const [year, setYear] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const year = searchParams.get("year") ?? "";
   const [sessionId, setSessionId] = useState("");
   const [form, setForm] = useState<AdminCommitteeFormValues>(emptyCommitteeForm);
-  const [editing, setEditing] = useState<dto.CommitteeMemberDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -348,18 +347,15 @@ export function AdminCommitteePage() {
   }, [attempt]);
 
   const sessions = state.kind === "ready" ? state.data.sessions : [];
-  const years = [...new Set(sessions.map((entry) => entry.year))].sort((a, b) => b - a);
-  const visibleSessions = sessions.filter((entry) => !year || String(entry.year) === year);
-  const activeSessionId =
-    sessionId && visibleSessions.some((entry) => entry.id === sessionId)
-      ? sessionId
-      : (visibleSessions[0]?.id ?? "");
-  const members =
-    state.kind === "ready"
-      ? state.data.members
-          .filter((member) => member.sessionId === activeSessionId)
-          .sort((a, b) => a.order - b.order)
-      : [];
+  const allMembers = state.kind === "ready" ? state.data.members : [];
+  const selected =
+    sessions.find((entry) => String(entry.year) === year) ??
+    sessions.find((entry) => entry.id === sessionId) ??
+    sessions.find((entry) => entry.isCurrent) ??
+    sessions[0];
+  const members = selected
+    ? allMembers.filter((member) => member.sessionId === selected.id).sort((a, b) => a.order - b.order)
+    : [];
 
   function reload() {
     setAttempt((value) => value + 1);
@@ -369,23 +365,33 @@ export function AdminCommitteePage() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
-  function resetForm() {
-    setForm(emptyCommitteeForm);
-    setEditing(null);
+  function socialLinksFrom(formData: FormData): Record<string, string> | null {
+    const raw = String(formData.get("socialLinks") ?? "").trim();
+    if (!raw) return {};
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Not an object");
+      return Object.fromEntries(
+        Object.entries(parsed).map(([key, value]) => [key, String(value)]),
+      );
+    } catch {
+      setActionError("Social links must be a JSON object.");
+      return null;
+    }
   }
 
   async function createSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canWrite) return;
+    const values = new FormData(event.currentTarget);
     setBusy(true);
     setActionError(null);
     try {
       const created = await apiPost<dto.SessionDto>("/api/admin/committee/sessions", {
-        year: Number(form.year),
-        label: form.label,
+        year: Number(values.get("year")),
+        label: String(values.get("label") ?? ""),
       });
-      setForm(emptyCommitteeForm);
-      setYear("");
+      setSearchParams({});
       setSessionId(created.id);
       reload();
     } catch (error) {
@@ -395,34 +401,24 @@ export function AdminCommitteePage() {
     }
   }
 
-  async function saveMember(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canWrite) return;
-    const targetSession = form.sessionId || activeSessionId;
-    if (!targetSession) {
-      setActionError("Create a session before adding a member.");
-      return;
-    }
-    const socialLinks = { ...(editing?.socialLinks ?? {}) };
-    if (form.githubUrl.trim()) socialLinks.GitHub = form.githubUrl.trim();
-    else delete socialLinks.GitHub;
-    if (form.linkedinUrl.trim()) socialLinks.LinkedIn = form.linkedinUrl.trim();
-    else delete socialLinks.LinkedIn;
-
+  async function saveMember(formData: FormData) {
+    if (!canWrite || !selected) return;
+    const socialLinks = socialLinksFrom(formData);
+    if (!socialLinks) return;
     setBusy(true);
     setActionError(null);
     try {
       await apiPost("/api/admin/committee", {
-        ...(form.id ? { id: form.id } : {}),
-        sessionId: targetSession,
-        name: form.name,
-        title: form.title,
-        batch: form.batch,
-        photoUrl: form.photoUrl,
+        id: String(formData.get("id") ?? "") || undefined,
+        sessionId: selected.id,
+        name: String(formData.get("name") ?? ""),
+        title: String(formData.get("title") ?? ""),
+        batch: String(formData.get("batch") ?? ""),
+        photoUrl: String(formData.get("photoUrl") ?? ""),
         socialLinks: Object.keys(socialLinks).length ? socialLinks : null,
-        order: form.order === "" ? 0 : Number(form.order),
+        order: Number(formData.get("order") ?? 0),
       });
-      resetForm();
+      setForm(emptyCommitteeForm);
       reload();
     } catch (error) {
       setActionError(committeeMessageFor(error, "Could not save the member"));
@@ -450,17 +446,12 @@ export function AdminCommitteePage() {
     }
   }
 
-  async function move(id: string, offset: -1 | 1) {
-    if (!canWrite || !activeSessionId) return;
-    const ids = members.map((member) => member.id);
-    const from = ids.indexOf(id);
-    const to = from + offset;
-    if (from < 0 || to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+  async function reorder(ids: string[]) {
+    if (!canWrite || !selected) return;
     setBusy(true);
     setActionError(null);
     try {
-      await apiPost("/api/admin/committee/reorder", { sessionId: activeSessionId, ids });
+      await apiPost("/api/admin/committee/reorder", { sessionId: selected.id, ids });
       reload();
     } catch (error) {
       setActionError(committeeMessageFor(error, "Could not reorder members"));
@@ -470,6 +461,7 @@ export function AdminCommitteePage() {
   }
 
   async function onSessionDecision(target: dto.SessionDto, decision: SessionDecision) {
+    if (!canWrite) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -483,11 +475,11 @@ export function AdminCommitteePage() {
   }
 
   async function onDelete(id: string) {
+    if (!canWrite) return;
     setBusy(true);
     setActionError(null);
     try {
       await apiPost(`/api/admin/committee/${encodeURIComponent(id)}/delete`, {});
-      if (editing?.id === id) resetForm();
       reload();
     } catch (error) {
       setActionError(committeeMessageFor(error, "Could not delete the member"));
@@ -497,101 +489,98 @@ export function AdminCommitteePage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-03</p>
-        <h1 className="section-title mt-2">Committee &amp; sessions</h1>
-        <p className="lead-text mt-3">Manage executive panels, portraits and roster order.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-03</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Committee &amp; sessions</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Manage panels, portraits, titles and display order.</p>
+      </div>
+
+      {actionError ? (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          {actionError}
+        </p>
+      ) : null}
 
       {busy ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
       ) : null}
-      {actionError ? (
-        <p className="border-2 border-destructive bg-card p-4 font-semibold text-destructive" role="alert">
-          {actionError}
-        </p>
-      ) : null}
+
+      {state.kind === "error" ? <CommitteeErrorView message={state.message} onRetry={reload} /> : null}
 
       {state.kind === "loading" ? (
         <div className="space-y-3" aria-live="polite" aria-busy="true">
           <span className="sr-only">Loading committee…</span>
           {[0, 1, 2].map((key) => (
-            <div key={key} className="h-24 animate-pulse border-2 border-border bg-muted motion-reduce:animate-none" />
+            <div key={key} className="h-24 animate-pulse rounded-xl border border-border bg-muted motion-reduce:animate-none" />
           ))}
         </div>
       ) : null}
 
-      {state.kind === "error" ? (
-        <CommitteeErrorView message={state.message} onRetry={reload} />
-      ) : null}
-
       {state.kind === "ready" ? (
-        <>
-          <div className="flex flex-wrap items-end gap-4 border-2 border-foreground bg-card p-4 sm:p-5">
-            <CommitteeYearFilter
-              years={years}
-              value={year}
-              onChange={(value) => {
-                setYear(value);
-                setSessionId("");
-              }}
-            />
-            <div className="w-full max-w-xs">
-              <label htmlFor="admin-committee-session" className={labelClass}>
-                Roster session
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-5">
+            <form
+              onSubmit={(event) => void createSession(event)}
+              className="space-y-3 rounded-xl border border-border bg-card p-4"
+            >
+              <p className="text-sm font-semibold">New session</p>
+              <label className="block text-xs font-medium">
+                Year
+                <input name="year" type="number" min={2000} max={2100} required className={`mt-1 w-full ${inputClass}`} />
               </label>
-              <select
-                id="admin-committee-session"
-                value={sessionId}
-                onChange={(event) => setSessionId(event.target.value)}
-                className={fieldClass}
+              <label className="block text-xs font-medium">
+                Label
+                <input name="label" required maxLength={100} placeholder="2027 Executive Committee" className={`mt-1 w-full ${inputClass}`} />
+              </label>
+              <button
+                type="submit"
+                disabled={!canWrite}
+                className="w-full rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
               >
-                <option value="">Latest session</option>
-                {visibleSessions.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.year} — {entry.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+                Create session
+              </button>
+            </form>
 
-          <AdminCommitteeForm
-            sessions={sessions}
-            values={{ ...form, sessionId: form.sessionId || activeSessionId }}
-            canWrite={canWrite}
-            onField={change}
-            onCreateSession={createSession}
-            onSaveMember={saveMember}
-            onUpload={upload}
-            onCancel={resetForm}
-          />
-
-          <section className="space-y-3" aria-labelledby="committee-sessions-title">
-            <h2 id="committee-sessions-title" className="font-heading text-2xl tracking-wide">
-              Sessions
-            </h2>
-            {visibleSessions.length === 0 ? (
-              <p className="border-2 border-border bg-muted p-6" role="status">No sessions yet.</p>
+            {sessions.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                No sessions yet. Create one to start building a panel.
+              </p>
             ) : (
               <ul className="space-y-3">
-                {visibleSessions.map((entry) => (
-                  <li key={entry.id} className="flex flex-wrap items-center gap-3 border-2 border-foreground bg-card p-4">
-                    <div className="min-w-48 flex-1">
-                      <p className="font-semibold">
-                        {entry.year} — {entry.label}
-                      </p>
-                      <span className="pill">{entry.isCurrent ? "Current" : entry.archived ? "Archived" : "Active"}</span>
+                {sessions.map((entry) => (
+                  <li key={entry.id} className="rounded-xl border border-border bg-card p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-heading text-xl">{entry.year}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {allMembers.filter((member) => member.sessionId === entry.id).length} members{" "}
+                          {entry.isCurrent ? "· current" : ""} {entry.archived ? "· archived" : ""}
+                        </p>
+                      </div>
+                      <a
+                        href={`/admin/committee?year=${entry.year}`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setSearchParams({ year: String(entry.year) });
+                          setSessionId(entry.id);
+                        }}
+                        className="text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        Select
+                      </a>
                     </div>
-                    {canWrite ? (
-                      <div className="flex flex-wrap gap-2">
-                        {SESSION_ACTIONS.map(({ decision, label }) => (
+                    {entry.id === selected?.id ? (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {[
+                          ["SET_CURRENT", "Make current"],
+                          [entry.archived ? "UNARCHIVE" : "ARCHIVE", entry.archived ? "Unarchive" : "Archive"],
+                        ].map(([decision, label]) => (
                           <button
                             key={decision}
                             type="button"
-                            disabled={busy}
-                            onClick={() => void onSessionDecision(entry, decision)}
+                            disabled={!canWrite || busy}
+                            onClick={() => void onSessionDecision(entry, decision as SessionDecision)}
                             className={buttonClass}
                           >
                             {label}
@@ -603,36 +592,42 @@ export function AdminCommitteePage() {
                 ))}
               </ul>
             )}
-          </section>
+          </div>
 
-          <section className="space-y-3" aria-labelledby="committee-roster-title">
-            <h2 id="committee-roster-title" className="font-heading text-2xl tracking-wide">
-              Roster
-            </h2>
-            <AdminCommitteeRoster
-              members={members}
-              canWrite={canWrite}
-              onMove={(id, offset) => void move(id, offset)}
-              onEdit={(member) => {
-                setEditing(member);
-                setForm({
-                  ...emptyCommitteeForm,
-                  id: member.id,
-                  sessionId: member.sessionId,
-                  name: member.name,
-                  title: member.title,
-                  batch: member.batch ?? "",
-                  photoUrl: member.photoUrl ?? "",
-                  githubUrl: member.socialLinks.GitHub ?? "",
-                  linkedinUrl: member.socialLinks.LinkedIn ?? "",
-                  order: String(member.order),
-                });
-              }}
-              onDelete={(id) => void onDelete(id)}
-            />
-          </section>
-        </>
+          <div className="min-w-0 space-y-6">
+            {selected ? (
+              <>
+                <section className="space-y-4">
+                  <h2 className="font-heading text-2xl tracking-wide">{selected.label}</h2>
+                  <AdminCommitteeRoster
+                    members={members}
+                    session={selected}
+                    onEdit={(values) => void saveMember(values)}
+                    onDelete={(id) => void onDelete(id)}
+                  />
+                  <CommitteeReorder
+                    sessionId={selected.id}
+                    items={members.map((member) => ({ id: member.id, name: member.name, title: member.title }))}
+                    onSave={(ids) => void reorder(ids)}
+                  />
+                </section>
+                <AdminCommitteeForm
+                  sessions={sessions}
+                  values={{ ...form, sessionId: form.sessionId || selected.id }}
+                  canWrite={canWrite}
+                  onField={change}
+                  onSaveMember={(event) => void saveMember(new FormData(event.currentTarget))}
+                  onUpload={(file) => void upload(file)}
+                />
+              </>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                Select or create a session to manage its members.
+              </p>
+            )}
+          </div>
+        </div>
       ) : null}
-    </section>
+    </div>
   );
 }

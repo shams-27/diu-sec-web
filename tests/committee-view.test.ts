@@ -12,13 +12,14 @@ import {
 } from "../src/features/committee/CommitteePage";
 import {
   AdminCommitteeForm,
-  AdminCommitteeRoster,
+  CommitteeReorder,
   emptyCommitteeForm,
 } from "../src/features/committee/AdminCommitteePage";
 import { apiGet } from "../src/shared/api/client";
 import type { dto } from "../src/shared/contracts";
 
 const source = readFileSync("src/features/committee/CommitteePage.tsx", "utf8");
+const adminSource = readFileSync("src/features/committee/AdminCommitteePage.tsx", "utf8");
 const render = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(MemoryRouter, null, node));
 
 const session: dto.SessionDto = {
@@ -117,14 +118,31 @@ describe("committee views", () => {
         onField: vi.fn(),
       }),
     );
-    const roster = renderToStaticMarkup(
-      createElement(AdminCommitteeRoster, { members: [member], onMove: vi.fn() }),
-    );
 
     for (const name of ["year", "label", "name", "title", "photoUrl"]) {
       expect(form).toContain(`name="${name}"`);
     }
+    expect(adminSource).toContain("Committee &amp; sessions");
+    expect(adminSource).toContain("Manage panels, portraits, titles and display order.");
+    expect(adminSource).toContain("New session");
+    expect(adminSource).toContain("Create session");
+  });
+
+  it("renders the reference panel-order drag and arrow controls", () => {
+    const roster = renderToStaticMarkup(
+      createElement(CommitteeReorder, {
+        sessionId: session.id,
+        items: [{ id: member.id, name: member.name, title: member.title }],
+      }),
+    );
+
+    expect(roster).toContain("Panel order");
+    expect(roster).toContain("Drag a row or use the arrow buttons (keyboard friendly), then save.");
+    expect(roster).toContain("Save order");
+    expect(roster).toContain('class="lucide lucide-grip-vertical size-4 shrink-0 text-muted-foreground"');
     expect(roster).toContain('aria-label="Move Ada Lovelace up"');
     expect(roster).toContain('aria-label="Move Ada Lovelace down"');
+    expect(roster).toContain('class="lucide lucide-arrow-up size-4"');
+    expect(roster).toContain('class="lucide lucide-arrow-down size-4"');
   });
 });

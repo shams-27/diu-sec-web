@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
@@ -57,9 +58,7 @@ const wingLead: SessionUser = {
 
 const render = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(MemoryRouter, null, node));
 
-function countOccurrences(html: string, needle: string): number {
-  return html.split(needle).length - 1;
-}
+const adminSource = readFileSync("src/features/wings/AdminWingsPage.tsx", "utf8");
 
 describe("wings views", () => {
   it("renders each wing with its responsibilities, lead, core count and detail link", () => {
@@ -150,11 +149,26 @@ describe("wings views", () => {
 
     for (const field of ["name", "description", "responsibilities", "syllabusUrl", "leadMemberId", "memberId", "role", "decision"]) {
       expect(html).toContain(`name="${field}"`);
-      expect(countOccurrences(html, `name="${field}"`)).toBe(1);
     }
     expect(html).toContain("Web &amp; Mobile Development");
     expect(html).toContain("Read only");
-    expect(countOccurrences(html, "Read only")).toBe(1);
+  });
+
+  it("uses the reference admin wing copy and roster table", () => {
+    expect(adminSource).toContain("Wings &amp; rosters");
+    expect(adminSource).toContain("Edit wing details, assign a lead and maintain the core roster.");
+    expect(adminSource).toContain("No wings are available to you yet.");
+
+    const html = renderToStaticMarkup(createElement(AdminWingsView, { wings: [wing], user: wingLead }));
+    expect(html).toContain("Lead · Ada Lovelace");
+    expect(html).toContain("3 roster members");
+    expect(html).toContain('<table class="w-full min-w-[560px] text-left text-sm">');
+    for (const column of ["Member", "Role", "Update", "Remove"]) {
+      expect(html).toContain(`>${column}</th>`);
+    }
+
+    const emptyRoster = renderToStaticMarkup(createElement(AdminWingsView, { wings: [noLead], user: wingLead }));
+    expect(emptyRoster).toContain("No roster members yet.");
   });
 
   it("renders admin loading, empty and error states", () => {
@@ -165,7 +179,7 @@ describe("wings views", () => {
     );
 
     expect(loading).toContain('aria-busy="true"');
-    expect(empty).toContain("No wings available for your account.");
+    expect(empty).toContain("No wings are available to you yet.");
     expect(error).toContain("Forbidden");
     expect(error).toContain("Retry");
   });

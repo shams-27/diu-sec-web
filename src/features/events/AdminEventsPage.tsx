@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { apiGet, apiPost } from "../../shared/api/client";
 import { useSession } from "../../shared/auth/use-session";
 import type { dto, SessionUser } from "../../shared/contracts";
-import { eventsMessageFor, EventsErrorView, EventsLoadingView, SeatCounter } from "./EventsPage";
+import { eventsMessageFor, EventsErrorView, EventsLoadingView } from "./EventsPage";
 
 type AdminEventsState =
   | { kind: "loading" }
@@ -14,13 +14,13 @@ type EventDecision = "PUBLISH" | "ARCHIVE" | "UNARCHIVE";
 const DECISIONS: readonly { decision: EventDecision; label: string }[] = [
   { decision: "PUBLISH", label: "Publish" },
   { decision: "ARCHIVE", label: "Archive" },
-  { decision: "UNARCHIVE", label: "Unarchive" },
+  { decision: "UNARCHIVE", label: "Back to draft" },
 ];
 
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
-  "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Presentation only: the API re-checks the event's wing before every write. */
 export function canWriteEvent(user: SessionUser | null, event: dto.EventDto): boolean {
@@ -58,70 +58,73 @@ export function AdminEventForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5" aria-label="Event editor">
-      <h2 className="font-heading text-2xl tracking-wide">{event ? "Edit event" : "Add event"}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          Type
-          <select name="type" defaultValue={event?.type ?? "WORKSHOP"} className={fieldClass}>
-            <option value="HACKATHON">Hackathon</option>
-            <option value="WORKSHOP">Workshop</option>
-            <option value="COURSE">Course</option>
-          </select>
-        </label>
-        <label className={labelClass}>
-          Status
-          <select name="status" defaultValue={event?.status ?? "DRAFT"} className={fieldClass}>
-            <option value="DRAFT">Draft</option>
-            <option value="PUBLISHED">Published</option>
-            <option value="ARCHIVED">Archived</option>
-          </select>
-        </label>
-      </div>
-      <label className={labelClass}>
-        Title
-        <input name="title" required minLength={3} maxLength={150} defaultValue={event?.title ?? ""} className={fieldClass} />
+    <form onSubmit={onSubmit} className="mt-4 grid gap-3 sm:grid-cols-2">
+      {event ? <input type="hidden" name="id" value={event.id} /> : null}
+      <label className="text-xs font-medium">
+        Title <input name="title" required minLength={3} defaultValue={event?.title ?? ""} className={inputClass} />
       </label>
-      <label className={labelClass}>
-        Description
-        <textarea name="description" required minLength={10} maxLength={3000} rows={3} defaultValue={event?.description ?? ""} className={fieldClass} />
+      <label className="text-xs font-medium">
+        Type
+        <select name="type" defaultValue={event?.type ?? "WORKSHOP"} className={inputClass}>
+          <option value="HACKATHON">Hackathon</option>
+          <option value="WORKSHOP">Workshop</option>
+          <option value="COURSE">Course</option>
+        </select>
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          Starts at (UTC)
-          <input name="startsAt" type="datetime-local" required defaultValue={event?.startsAt.slice(0, 16) ?? ""} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
-          Ends at (UTC)
-          <input name="endsAt" type="datetime-local" defaultValue={event?.endsAt?.slice(0, 16) ?? ""} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
-          Capacity
-          <input name="capacity" type="number" required min={0} max={10000} defaultValue={event?.capacity ?? 30} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
+      <label className="text-xs font-medium sm:col-span-2">
+        Description <textarea name="description" required rows={2} defaultValue={event?.description ?? ""} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Starts at (UTC)
+        <input name="startsAt" type="datetime-local" required defaultValue={event?.startsAt.slice(0, 16) ?? ""} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Ends at (UTC)
+        <input name="endsAt" type="datetime-local" defaultValue={event?.endsAt?.slice(0, 16) ?? ""} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Capacity <input name="capacity" type="number" min={0} defaultValue={event?.capacity ?? 30} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Status
+        <select name="status" defaultValue={event?.status ?? "DRAFT"} className={inputClass}>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="ARCHIVED">Archived</option>
+        </select>
+      </label>
+      {event?.wingId ? <input type="hidden" name="wingId" value={event.wingId} /> : null}
+      {!event || !event.wingId ? (
+        <label className="text-xs font-medium">
           Wing
-          <select name="wingId" defaultValue={event?.wingId ?? ""} className={fieldClass}>
-            <option value="">All wings</option>
+          <select name="wingId" defaultValue={event?.wingId ?? ""} className={inputClass}>
+            <option value="">No wing</option>
             {wings.map((wing) => (
-              <option key={wing.id} value={wing.id}>
-                {wing.name}
-              </option>
+              <option key={wing.id} value={wing.id}>{wing.name}</option>
             ))}
           </select>
         </label>
-      </div>
-      <label className={labelClass}>
+      ) : null}
+      <label className="text-xs font-medium sm:col-span-2">
         Syllabus (JSON object)
-        <textarea name="syllabus" rows={4} defaultValue={event?.syllabus ? JSON.stringify(event.syllabus, null, 2) : ""} className={fieldClass} />
+        <textarea
+          name="syllabus"
+          rows={3}
+          defaultValue={event?.syllabus ? JSON.stringify(event.syllabus) : '{"schedule":[]}'}
+          className={inputClass}
+        />
       </label>
       {actionError ? (
-        <p className="border-2 border-destructive p-3 font-semibold text-destructive" role="alert">
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
           {actionError}
         </p>
       ) : null}
-      <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Saving…" : event ? "Save event" : "Add event"}
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:col-span-2"
+      >
+        {busy ? "Saving…" : event ? "Save event" : "Create event"}
       </button>
     </form>
   );
@@ -133,63 +136,73 @@ export function AdminEventsView({
   busy = false,
   onEdit,
   onDecision,
+  renderEditor,
 }: {
   events: readonly dto.EventDto[];
   user: SessionUser | null;
   busy?: boolean;
   onEdit?: (event: dto.EventDto) => void;
   onDecision?: (event: dto.EventDto, decision: EventDecision) => void;
+  renderEditor?: (event: dto.EventDto) => ReactNode;
 }) {
   if (events.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No events have been created yet.
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+        No events in your scope yet.
       </p>
     );
   }
 
   return (
-    <ul className="stagger-in space-y-3" aria-label="Managed events">
+    <div className="space-y-4">
       {events.map((event) => {
         const writable = canWriteEvent(user, event);
         return (
-          <li key={event.id} className="flex flex-wrap items-center gap-4 border-2 border-foreground bg-card p-4">
-            <div className="min-w-48 flex-1">
-              <p className="font-semibold">{event.title}</p>
-              <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                {event.type} · {event.status} · {event.startsAt.slice(0, 10)}
-              </p>
-            </div>
-            <SeatCounter capacity={event.capacity} seatsTaken={event.seatsTaken} />
-            {writable ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <a href={`/admin/events/${event.id}/checkin`} className="link-underline font-mono text-xs font-semibold uppercase tracking-wide text-primary">
-                  Check in
-                </a>
-                {onEdit ? (
-                  <button type="button" onClick={() => onEdit(event)} className={buttonClass}>
-                    Edit
-                  </button>
-                ) : null}
-                {DECISIONS.map(({ decision, label }) => (
-                  <button
-                    key={decision}
-                    type="button"
-                    disabled={!onDecision || busy}
-                    onClick={() => onDecision?.(event, decision)}
-                    className="border-2 border-foreground bg-card px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wide"
-                  >
-                    {label}
-                  </button>
-                ))}
+          <section key={event.id} className="rounded-2xl border border-border bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap gap-2">
+                  <span className="pill">{event.status}</span>
+                  <span className="pill">{event.type.replace("_", " ")}</span>
+                </div>
+                <h2 className="mt-3 font-heading text-2xl tracking-wide">{event.title}</h2>
+                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                  {new Date(event.startsAt).toLocaleDateString("en-GB", { timeZone: "UTC" })} · {event.seatsTaken}/{event.capacity} seats · {event.seatsTaken} registrations
+                </p>
               </div>
-            ) : (
-              <span className="font-mono text-xs text-muted-foreground">Read only</span>
-            )}
-          </li>
+              <div className="flex flex-wrap gap-2">
+                <a href={`/admin/events/${event.id}`} className={buttonClass}>Registrations</a>
+                <a href={`/admin/events/${event.id}/checkin`} className={buttonClass}>Check-in</a>
+              </div>
+            </div>
+
+            <details className="mt-4">
+              <summary
+                onClick={() => onEdit?.(event)}
+                className="cursor-pointer text-sm font-semibold text-primary"
+              >
+                Edit details
+              </summary>
+              {renderEditor?.(event)}
+            </details>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {DECISIONS.map(({ decision, label }) => (
+                <button
+                  key={decision}
+                  type="button"
+                  disabled={!onDecision || busy || !writable}
+                  onClick={() => onDecision?.(event, decision)}
+                  className={buttonClass}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
         );
       })}
-    </ul>
+    </div>
   );
 }
 
@@ -225,18 +238,17 @@ export function AdminEventsPage() {
     setAttempt((value) => value + 1);
   }
 
+  const user = session.kind === "ready" ? session.user : null;
   const canCreate =
     session.kind === "ready" &&
-    (session.user?.role === "SUPER_ADMIN" ||
-      session.user?.role === "GENERAL_SECRETARY" ||
-      session.user?.role === "WING_LEAD");
+    (user?.role === "SUPER_ADMIN" || user?.role === "GENERAL_SECRETARY" || user?.role === "WING_LEAD");
+  const wings = state.kind === "ready" ? state.wings : [];
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canCreate) return;
     const values = new FormData(event.currentTarget);
-    const wingId = field(values, "wingId");
-    const user = session.kind === "ready" ? session.user : null;
+    const wingId = field(values, "wingId") || user?.wingId || "";
     if (user?.role === "WING_LEAD" && wingId !== user.wingId) {
       setActionError("Wing leads can only edit events in their own wing.");
       return;
@@ -293,40 +305,55 @@ export function AdminEventsPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-05</p>
-        <h1 className="section-title mt-2">Events &amp; attendance</h1>
-        <p className="lead-text mt-3">Create events, publish sessions and run QR check-in at the door.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-05</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Events, courses & attendance</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Publish events, watch seats fill and check attendees in with a QR scan.
+        </p>
+      </div>
 
       {busy ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
       ) : null}
       {actionError ? (
-        <p className="border-2 border-destructive bg-card p-4 font-semibold text-destructive" role="alert">{actionError}</p>
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{actionError}</p>
       ) : null}
+
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="font-heading text-2xl tracking-wide">Create an event</h2>
+        <AdminEventForm
+          event={null}
+          wings={wings}
+          canWrite={canCreate}
+          busy={busy}
+          actionError={actionError}
+          onSubmit={(formEvent) => void save(formEvent)}
+        />
+      </section>
 
       {state.kind === "loading" ? <EventsLoadingView /> : null}
       {state.kind === "error" ? <EventsErrorView message={state.message} onRetry={reload} /> : null}
       {state.kind === "ready" ? (
-        <>
-          <AdminEventsView
-            events={state.events}
-            user={session.kind === "ready" ? session.user : null}
-            busy={busy}
-            onEdit={setSelected}
-            onDecision={(event, decision) => void decide(event, decision)}
-          />
-          <AdminEventForm
-            event={selected}
-            wings={state.wings}
-            canWrite={canCreate && (!selected || canWriteEvent(session.kind === "ready" ? session.user : null, selected))}
-            busy={busy}
-            onSubmit={(formEvent) => void save(formEvent)}
-          />
-        </>
+        <AdminEventsView
+          events={state.events}
+          user={user}
+          busy={busy}
+          onEdit={setSelected}
+          onDecision={(event, decision) => void decide(event, decision)}
+          renderEditor={(event) => (
+            <AdminEventForm
+              event={selected?.id === event.id ? selected : event}
+              wings={wings}
+              canWrite={canWriteEvent(user, event)}
+              busy={busy}
+              actionError={actionError}
+              onSubmit={(formEvent) => void save(formEvent)}
+            />
+          )}
+        />
       ) : null}
-    </section>
+    </div>
   );
 }

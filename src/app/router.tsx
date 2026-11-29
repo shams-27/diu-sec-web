@@ -9,6 +9,7 @@ import { CommitteePage } from "../features/committee/CommitteePage";
 import { ContactPage } from "../features/contact/ContactPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { AdminCheckInPage } from "../features/events/AdminCheckInPage";
+import { AdminEventPage } from "../features/events/AdminEventPage";
 import { AdminEventsPage } from "../features/events/AdminEventsPage";
 import { EventDetailPage } from "../features/events/EventDetailPage";
 import { EventsPage } from "../features/events/EventsPage";
@@ -269,6 +270,16 @@ export function AppRouter() {
             <ProtectedRoute>
               <AdminShell>
                 <AdminEventsPage />
+              </AdminShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/events/:id"
+          element={
+            <ProtectedRoute>
+              <AdminShell>
+                <AdminEventPage />
               </AdminShell>
             </ProtectedRoute>
           }

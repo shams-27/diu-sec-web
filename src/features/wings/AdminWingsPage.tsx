@@ -9,10 +9,10 @@ type AdminWingsState =
   | { kind: "ready"; wings: dto.WingDetailDto[] }
   | { kind: "error"; message: string };
 
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
-  "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export const adminWingsMessageFor = wingsMessageFor;
 
@@ -38,7 +38,7 @@ function AdminWingCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const leadId = wing.roster.find((member) => member.role === "LEAD")?.memberId ?? "";
+  const lead = wing.roster.find((member) => member.role === "LEAD");
 
   async function saveWing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -63,10 +63,157 @@ function AdminWingCard({
     }
   }
 
-  async function saveRoster(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-2xl tracking-wide">{wing.name}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {lead ? `Lead · ${lead.name}` : "No lead assigned"} · {wing.roster.length} roster members
+          </p>
+        </div>
+        <span className="pill">/{wing.slug}</span>
+      </div>
+
+      {!canWrite ? (
+        <p className="mt-3 border-2 border-border bg-muted p-3 font-mono text-xs uppercase tracking-wide" role="status">
+          Read only
+        </p>
+      ) : null}
+      {busy ? (
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
+      ) : null}
+      {actionError ? (
+        <p className="mt-3 border-2 border-destructive p-3 font-semibold text-destructive" role="alert">
+          {actionError}
+        </p>
+      ) : null}
+
+      <details className="mt-4">
+        <summary className="cursor-pointer text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Edit wing &amp; assign lead
+        </summary>
+        <form onSubmit={(event) => void saveWing(event)} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="wingId" value={wing.id} />
+          <label className="text-xs font-medium">
+            Name <input name="name" defaultValue={wing.name} required className={`mt-1 w-full ${inputClass}`} />
+          </label>
+          <label className="text-xs font-medium">
+            Syllabus URL <input name="syllabusUrl" type="url" defaultValue={wing.syllabusUrl ?? ""} className={`mt-1 w-full ${inputClass}`} />
+          </label>
+          <label className="text-xs font-medium sm:col-span-2">
+            Description <textarea name="description" defaultValue={wing.description} rows={2} required className={`mt-1 w-full ${inputClass}`} />
+          </label>
+          <label className="text-xs font-medium sm:col-span-2">
+            Responsibilities (one per line) <textarea name="responsibilities" defaultValue={wing.responsibilities.join("\n")} rows={3} className={`mt-1 w-full ${inputClass}`} />
+          </label>
+          <label className="text-xs font-medium sm:col-span-2">
+            Lead member ID
+            <input name="leadMemberId" defaultValue={lead?.memberId ?? ""} className={`mt-1 w-full ${inputClass}`} />
+          </label>
+          <button type="submit" disabled={!canWrite || busy} className={`w-fit ${buttonClass} sm:col-span-2`}>Save wing</button>
+        </form>
+      </details>
+
+      <div className="mt-5 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full min-w-[560px] text-left text-sm">
+          <thead className="bg-muted text-xs uppercase tracking-wide">
+            <tr>
+              <th scope="col" className="px-3 py-2">Member</th>
+              <th scope="col" className="px-3 py-2">Role</th>
+              <th scope="col" className="px-3 py-2">Update</th>
+              <th scope="col" className="px-3 py-2">Remove</th>
+            </tr>
+          </thead>
+          <tbody>
+            {wing.roster.length === 0 ? (
+              <tr><td colSpan={4} className="px-3 py-5 text-center text-sm text-muted-foreground">No roster members yet.</td></tr>
+            ) : (
+              wing.roster.map((entry) => (
+                <tr key={entry.id} className="border-t border-border">
+                  <td className="px-3 py-2">
+                    {entry.name}
+                    <span className="block text-xs text-muted-foreground">{entry.batch ?? "—"}</span>
+                  </td>
+                  <td className="px-3 py-2">
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const values = new FormData(event.currentTarget);
+                        values.set("wingId", wing.id);
+                        values.set("decision", "UPDATE");
+                        void saveRosterFrom(values);
+                      }}
+                      className="flex flex-wrap gap-2"
+                    >
+                      <input type="hidden" name="wingId" value={wing.id} />
+                      <input type="hidden" name="memberId" value={entry.memberId} />
+                      <input type="hidden" name="decision" value="UPDATE" />
+                      <select name="role" aria-label={`Role for ${entry.name}`} defaultValue={entry.role} className={inputClass}>
+                        <option value="LEAD">Lead</option>
+                        <option value="CORE">Core</option>
+                        <option value="MEMBER">Member</option>
+                      </select>
+                      <button type="submit" disabled={!canWrite || busy} className={buttonClass}>Save</button>
+                    </form>
+                  </td>
+                  <td className="px-3 py-2 text-xs text-muted-foreground">—</td>
+                  <td className="px-3 py-2">
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const values = new FormData(event.currentTarget);
+                        values.set("wingId", wing.id);
+                        values.set("decision", "REMOVE");
+                        values.set("role", "MEMBER");
+                        void saveRosterFrom(values);
+                      }}
+                    >
+                      <input type="hidden" name="wingId" value={wing.id} />
+                      <input type="hidden" name="memberId" value={entry.memberId} />
+                      <input type="hidden" name="decision" value="REMOVE" />
+                      <input type="hidden" name="role" value="MEMBER" />
+                      <button type="submit" disabled={!canWrite || busy} className="text-xs font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          values.set("wingId", wing.id);
+          values.set("decision", "ADD");
+          void saveRosterFrom(values);
+        }}
+        className="mt-4 flex flex-wrap items-end gap-2"
+      >
+        <input type="hidden" name="wingId" value={wing.id} />
+        <input type="hidden" name="decision" value="ADD" />
+        <label className="text-xs font-medium">
+          Add approved member ID
+          <input name="memberId" required className={`mt-1 block ${inputClass}`} />
+        </label>
+        <label className="text-xs font-medium">
+          Role
+          <select name="role" defaultValue="MEMBER" className={`mt-1 block ${inputClass}`}>
+            <option value="LEAD">Lead</option>
+            <option value="CORE">Core</option>
+            <option value="MEMBER">Member</option>
+          </select>
+        </label>
+        <button type="submit" disabled={!canWrite || busy} className={buttonClass}>Add to roster</button>
+      </form>
+    </section>
+  );
+
+  async function saveRosterFrom(values: FormData) {
     if (!canWrite) return;
-    const values = new FormData(event.currentTarget);
     setBusy(true);
     setActionError(null);
     try {
@@ -83,105 +230,6 @@ function AdminWingCard({
       setBusy(false);
     }
   }
-
-  return (
-    <section className="space-y-5 border-2 border-foreground bg-card p-5" aria-label={`${wing.name} settings`}>
-      <header>
-        <h2 className="font-heading text-2xl tracking-wide">{wing.name}</h2>
-        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">{wing.slug}</p>
-      </header>
-
-      {busy ? (
-        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
-      ) : null}
-      {actionError ? (
-        <p className="border-2 border-destructive p-3 font-semibold text-destructive" role="alert">
-          {actionError}
-        </p>
-      ) : null}
-
-      {canWrite ? (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <form onSubmit={(event) => void saveWing(event)} className="space-y-3">
-            <h3 className="font-heading text-xl tracking-wide">Wing details</h3>
-            <label className={labelClass}>
-              Name
-              <input name="name" required defaultValue={wing.name} className={fieldClass} />
-            </label>
-            <label className={labelClass}>
-              Description
-              <textarea name="description" required rows={3} defaultValue={wing.description} className={fieldClass} />
-            </label>
-            <label className={labelClass}>
-              Responsibilities (one per line)
-              <textarea
-                name="responsibilities"
-                required
-                rows={3}
-                defaultValue={wing.responsibilities.join("\n")}
-                className={fieldClass}
-              />
-            </label>
-            <label className={labelClass}>
-              Syllabus URL
-              <input name="syllabusUrl" type="url" defaultValue={wing.syllabusUrl ?? ""} className={fieldClass} />
-            </label>
-            <label className={labelClass}>
-              Lead member ID
-              <input name="leadMemberId" defaultValue={leadId} className={fieldClass} />
-            </label>
-            <button type="submit" disabled={busy} className={buttonClass}>Save wing</button>
-          </form>
-
-          <form onSubmit={(event) => void saveRoster(event)} className="space-y-3">
-            <h3 className="font-heading text-xl tracking-wide">Roster change</h3>
-            <label className={labelClass}>
-              Approved member ID
-              <input name="memberId" required className={fieldClass} />
-            </label>
-            <label className={labelClass}>
-              Role
-              <select name="role" defaultValue="MEMBER" className={fieldClass}>
-                <option value="LEAD">Lead</option>
-                <option value="CORE">Core</option>
-                <option value="MEMBER">Member</option>
-              </select>
-            </label>
-            <label className={labelClass}>
-              Decision
-              <select name="decision" defaultValue="ADD" className={fieldClass}>
-                <option value="ADD">Add</option>
-                <option value="UPDATE">Update</option>
-                <option value="REMOVE">Remove</option>
-              </select>
-            </label>
-            <button type="submit" disabled={busy} className={buttonClass}>Save roster</button>
-          </form>
-        </div>
-      ) : (
-        <p className="border-2 border-border bg-muted p-4 font-mono text-xs uppercase tracking-wide" role="status">
-          Read only
-        </p>
-      )}
-
-      <div>
-        <h3 className="font-heading text-xl tracking-wide">Current roster</h3>
-        {wing.roster.length === 0 ? (
-          <p className="border-2 border-border bg-muted p-4" role="status">No roster members yet.</p>
-        ) : (
-          <ul className="stagger-in grid gap-3 sm:grid-cols-2">
-            {wing.roster.map((member) => (
-              <li key={member.id} className="flex flex-wrap items-center gap-3 border-2 border-foreground p-3">
-                <span className="font-semibold">{member.name}</span>
-                <span className="pill">{member.role}</span>
-                <span className="font-mono text-xs text-muted-foreground">{member.batch ?? "No batch"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
-  );
 }
 
 /** A-04: a wing lead gets only their own wing from the API and write controls for that wing alone. */
@@ -196,8 +244,8 @@ export function AdminWingsView({
 }) {
   if (wings.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No wings available for your account.
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+        No wings are available to you yet.
       </p>
     );
   }
@@ -221,7 +269,7 @@ export function AdminWingsLoadingView() {
     <div className="space-y-3" aria-live="polite" aria-busy="true">
       <span className="sr-only">Loading wings…</span>
       {[0, 1, 2].map((key) => (
-        <div key={key} className="h-24 animate-pulse border-2 border-border bg-muted motion-reduce:animate-none" />
+        <div key={key} className="h-24 animate-pulse rounded-xl border border-border bg-muted motion-reduce:animate-none" />
       ))}
     </div>
   );
@@ -229,13 +277,13 @@ export function AdminWingsLoadingView() {
 
 export function AdminWingsErrorView({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="border-2 border-destructive bg-card p-6" role="alert">
+    <div className="rounded-2xl border border-destructive bg-card p-6" role="alert">
       <p className="font-semibold text-destructive">Could not load wings: {message}</p>
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-4 border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary"
+          className="mt-4 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Retry
         </button>
@@ -267,12 +315,15 @@ export function AdminWingsPage() {
   const user = session.kind === "ready" ? session.user : null;
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-04</p>
-        <h1 className="section-title mt-2">Wings &amp; rosters</h1>
-        <p className="lead-text mt-3">Manage wing details, leads and core rosters.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-04</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Wings &amp; rosters</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Edit wing details, assign a lead and maintain the core roster.
+          {user?.role === "WING_LEAD" ? " You can only change your own wing." : ""}
+        </p>
+      </div>
 
       {state.kind === "loading" ? <AdminWingsLoadingView /> : null}
       {state.kind === "error" ? (
@@ -285,6 +336,6 @@ export function AdminWingsPage() {
           onSaved={() => setAttempt((value) => value + 1)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }
