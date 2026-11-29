@@ -137,6 +137,11 @@ export function CommitteeReorder({
   const [ids, setIds] = useState(items.map((item) => item.id));
   const [dragging, setDragging] = useState<string | null>(null);
   const byId = new Map(items.map((item) => [item.id, item]));
+  const itemIds = items.map((item) => item.id).join(",");
+
+  useEffect(() => {
+    setIds(itemIds ? itemIds.split(",") : []);
+  }, [itemIds]);
 
   const move = (index: number, delta: number) => {
     const next = [...ids];
@@ -606,6 +611,7 @@ export function AdminCommitteePage() {
                     onDelete={(id) => void onDelete(id)}
                   />
                   <CommitteeReorder
+                    key={selected.id}
                     sessionId={selected.id}
                     items={members.map((member) => ({ id: member.id, name: member.name, title: member.title }))}
                     onSave={(ids) => void reorder(ids)}

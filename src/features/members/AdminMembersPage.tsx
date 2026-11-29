@@ -191,17 +191,20 @@ export function AdminMembersPage() {
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{member.memberCardNo ?? "—"}</td>
                   <td className="px-3 py-2">
                     {canReview ? (
-                      <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => event.preventDefault()}>
+                      <form
+                        className="flex flex-wrap items-center gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const decision = new FormData(event.currentTarget).get("decision");
+                          if (decision) void review(member.id, decision as MemberReviewDecision);
+                        }}
+                      >
                         <input type="hidden" name="memberId" value={member.id} />
                         <select
                           name="decision"
                           aria-label={`Decision for ${member.name}`}
                           defaultValue="APPROVE"
                           className={inputClass}
-                          onChange={(event) => {
-                            const decision = event.target.value as MemberReviewDecision;
-                            void review(member.id, decision);
-                          }}
                         >
                           <option value="APPROVE">Approve</option>
                           <option value="REJECT">Reject</option>
@@ -211,12 +214,6 @@ export function AdminMembersPage() {
                         <button
                           type="submit"
                           disabled={busy}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            const form = event.currentTarget.form;
-                            const decision = form?.querySelector<HTMLSelectElement>('select[name="decision"]')?.value;
-                            if (decision) void review(member.id, decision as MemberReviewDecision);
-                          }}
                           className={`${buttonClass} px-3 py-1 text-xs`}
                         >
                           Apply

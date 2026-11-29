@@ -228,7 +228,7 @@ describe("events views", () => {
     const view = renderToStaticMarkup(
       createElement(CheckInView, {
         event: upcoming,
-        registrations: [registration],
+        token: "QR-ABC123",
         result: "Ada Lovelace",
         scannerError: "Camera unavailable — enter the token manually.",
       }),
@@ -257,6 +257,14 @@ describe("events views", () => {
     const list = renderToStaticMarkup(createElement(AdminEventsView, { events: [upcoming], user: wingLead }));
     expect(list).toContain("DIU Hackathon 2026");
     expect(list).toContain(`href="/admin/events/${upcoming.id}/checkin"`);
+    expect(form).toContain('name="id"');
+  });
+
+  it("takes the event update target from the submitted form", () => {
+    const source = readFileSync("src/features/events/AdminEventsPage.tsx", "utf8");
+    expect(source).toContain('const id = field(values, "id");');
+    expect(source).toContain("...(id ? { id } : {}),");
+    expect(source).not.toContain("selected?.id ? { id: selected.id }");
   });
 
   it("disables decision buttons while an admin event action is busy", () => {
@@ -309,7 +317,6 @@ describe("events views", () => {
     const view = renderToStaticMarkup(
       createElement(CheckInView, {
         event: upcoming,
-        registrations: [registration],
         token: "QR-ABC123",
         result: "Ada Lovelace",
         scannerError: "Camera unavailable — enter the token manually.",
@@ -326,6 +333,14 @@ describe("events views", () => {
     expect(view).toContain('name="qrToken"');
     expect(view).toContain("Check in");
     expect(view).toContain("Camera unavailable");
+  });
+
+  it("submits the token that is shown in the check-in field", () => {
+    const source = readFileSync("src/features/events/AdminCheckInPage.tsx", "utf8");
+    expect(source).toContain('setToken(registrations.registrations[0]?.qrToken ?? "");');
+    expect(source).toContain("value={token}");
+    expect(source).not.toContain("resolvedToken");
+    expect(source).toContain("const code = token.trim();");
   });
 
   it("uses the reference public event hero, layout and closed registration copy", () => {

@@ -145,4 +145,11 @@ describe("committee views", () => {
     expect(roster).toContain('class="lucide lucide-arrow-up size-4"');
     expect(roster).toContain('class="lucide lucide-arrow-down size-4"');
   });
+
+  it("resets panel ids when the selected session's members change", () => {
+    expect(adminSource).toContain('const itemIds = items.map((item) => item.id).join(",");');
+    expect(adminSource).toContain('setIds(itemIds ? itemIds.split(",") : []);');
+    expect(adminSource).toContain("}, [itemIds]);");
+    expect(adminSource).toMatch(/<CommitteeReorder\s+key=\{selected\.id\}/);
+  });
 });

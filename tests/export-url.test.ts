@@ -11,4 +11,13 @@ describe("admin member CSV export", () => {
     expect(source).toContain("Review applications and manage digital member ID cards.");
     expect(source).toContain("No applications match these filters yet.");
   });
+
+  it("applies a review decision only on submit, not on select change", () => {
+    const selectStart = source.indexOf('name="decision"');
+    const select = source.slice(selectStart, source.indexOf("</select>", selectStart));
+    expect(select).not.toContain("onChange");
+    expect(select).not.toContain("review(");
+    expect(source).toContain('const decision = new FormData(event.currentTarget).get("decision");');
+    expect(source).toContain("if (decision) void review(member.id, decision as MemberReviewDecision);");
+  });
 });

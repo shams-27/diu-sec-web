@@ -248,6 +248,7 @@ export function AdminEventsPage() {
     event.preventDefault();
     if (!canCreate) return;
     const values = new FormData(event.currentTarget);
+    const id = field(values, "id");
     const wingId = field(values, "wingId") || user?.wingId || "";
     if (user?.role === "WING_LEAD" && wingId !== user.wingId) {
       setActionError("Wing leads can only edit events in their own wing.");
@@ -271,7 +272,7 @@ export function AdminEventsPage() {
     setActionError(null);
     try {
       await apiPost("/api/admin/events", {
-        ...(selected?.id ? { id: selected.id } : {}),
+        ...(id ? { id } : {}),
         type: field(values, "type"),
         title: field(values, "title"),
         description: field(values, "description"),

@@ -16,7 +16,6 @@ export function submitCheckIn(eventId: string, qrToken: string): Promise<{ check
 
 export function CheckInView({
   event,
-  registrations = [],
   token = "",
   result,
   error,
@@ -27,7 +26,6 @@ export function CheckInView({
   onSubmit,
 }: {
   event: dto.EventDto;
-  registrations?: readonly dto.RegistrationDto[];
   token?: string;
   result?: string | null;
   error?: string | null;
@@ -37,8 +35,6 @@ export function CheckInView({
   onTokenChange?: (token: string) => void;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
-  const resolvedToken = token || registrations[0]?.qrToken || "";
-
   return (
     <div className="space-y-8">
       <div>
@@ -66,7 +62,7 @@ export function CheckInView({
                 required
                 minLength={4}
                 maxLength={200}
-                value={resolvedToken}
+                value={token}
                 onChange={(change) => onTokenChange?.(change.target.value)}
                 className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
@@ -153,7 +149,10 @@ export function AdminCheckInPage() {
       apiGet<{ registrations: dto.RegistrationDto[] }>(`/api/admin/events/${encodeURIComponent(id)}/registrations`),
     ])
       .then(([event, registrations]) => {
-        if (active) setState({ kind: "ready", event, registrations: registrations.registrations });
+        if (active) {
+          setState({ kind: "ready", event, registrations: registrations.registrations });
+          setToken(registrations.registrations[0]?.qrToken ?? "");
+        }
       })
       .catch((cause: unknown) => {
         if (active) setState({ kind: "error", message: eventsMessageFor(cause, "Could not load the check-in desk") });
@@ -198,7 +197,6 @@ export function AdminCheckInPage() {
       {state.kind === "ready" ? (
         <CheckInView
           event={state.event}
-          registrations={state.registrations}
           token={token}
           result={result}
           error={error}
