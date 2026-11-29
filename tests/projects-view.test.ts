@@ -1,0 +1,143 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import {
+  ProjectList,
+  ProjectTagFilter,
+  ProjectsErrorView,
+  ProjectsLoadingView,
+  projectsMessageFor,
+  projectsUrl,
+} from "../src/features/projects/ProjectsPage";
+import {
+  AdminProjectForm,
+  AdminProjectReviewForm,
+  canWriteProjects,
+} from "../src/features/projects/AdminProjectsPage";
+import { apiGet } from "../src/shared/api/client";
+import type { dto, SessionUser } from "../src/shared/contracts";
+
+const project: dto.ProjectDto = {
+  id: "project-1",
+  title: "DIU SEC portal",
+  description: "The club website built by students.",
+  githubUrl: "https://github.com/diu-sec/portal",
+  demoUrl: null,
+  techStack: ["React", "TypeScript"],
+  contributors: ["Ada Lovelace", "Grace Hopper"],
+  tags: ["web"],
+  status: "APPROVED",
+  featured: false,
+  createdAt: "2026-11-20T10:00:00.000Z",
+};
+
+const featured: dto.ProjectDto = {
+  ...project,
+  id: "project-2",
+  title: "Competitive programming sheet",
+  demoUrl: "https://demo.example.org/cp-sheet",
+  featured: true,
+};
+
+const admin: SessionUser = {
+  sub: "admin@diu.edu.bd",
+  email: "admin@diu.edu.bd",
+  name: "Club President",
+  id: "user-1",
+  role: "SUPER_ADMIN",
+  wingId: null,
+};
+
+describe("projects views", () => {
+  it("renders loading, empty and retryable error states for the public list", async () => {
+    const loading = renderToStaticMarkup(createElement(ProjectsLoadingView));
+    const empty = renderToStaticMarkup(createElement(ProjectList, { projects: [] }));
+    expect(loading).toContain('aria-busy="true"');
+    expect(loading).toContain("Loading projects…");
+    expect(empty).toContain("No approved projects have been published yet.");
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
+    let message = "";
+    try {
+      await apiGet("/api/projects");
+    } catch (error) {
+      message = projectsMessageFor(error, "Could not load projects");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const errorHtml = renderToStaticMarkup(createElement(ProjectsErrorView, { message, onRetry: vi.fn() }));
+    expect(message).toContain("API request failed: 500");
+    expect(errorHtml).toContain("API request failed: 500");
+    expect(errorHtml).toContain("Retry");
+  });
+
+  it("filters the public list with one encoded tag parameter", () => {
+    expect(projectsUrl("")).toBe("/api/projects");
+    expect(projectsUrl("React")).toBe("/api/projects?tag=React");
+    expect(projectsUrl("C++ & AI")).toBe("/api/projects?tag=C%2B%2B%20%26%20AI");
+
+    const filter = renderToStaticMarkup(createElement(ProjectTagFilter, { tag: "React" }));
+    expect(filter).toContain('name="tag"');
+    expect(filter.match(/name="tag"/g)).toHaveLength(1);
+    expect(filter).toContain('value="React"');
+  });
+
+  it("marks featured projects and links GitHub, demo and contributors", () => {
+    const html = renderToStaticMarkup(createElement(ProjectList, { projects: [project, featured] }));
+    expect(html.match(/Featured/g)).toHaveLength(1);
+    expect(html).toContain(`href="${project.githubUrl}"`);
+    expect(html).toContain(`href="${featured.demoUrl}"`);
+    expect(html.match(/Live demo/g)).toHaveLength(1);
+    expect(html).toContain("Ada Lovelace");
+    expect(html).toContain("Grace Hopper");
+    expect(html).toContain(project.title);
+    expect(html).toContain(featured.title);
+  });
+
+  it("exposes every editor field and hides the editor from readers", () => {
+    const form = renderToStaticMarkup(createElement(AdminProjectForm, { project: { ...project, featured: true } }));
+    for (const name of [
+      "title",
+      "description",
+      "githubUrl",
+      "demoUrl",
+      "techStack",
+      "contributors",
+      "tags",
+      "status",
+      "featured",
+    ]) {
+      expect(form).toContain(`name="${name}"`);
+    }
+    expect(form).toContain(`value="${project.githubUrl}"`);
+    expect(form).toContain("React\nTypeScript");
+    expect(form).toContain("Ada Lovelace\nGrace Hopper");
+    expect(form).toContain('value="APPROVED"');
+    expect(form).toMatch(/name="featured"[^>]*checked=""|checked=""[^>]*name="featured"/);
+
+    const readOnly = renderToStaticMarkup(createElement(AdminProjectForm, { project, canWrite: false }));
+    expect(readOnly).toContain("Read only");
+    expect(readOnly).not.toContain('name="title"');
+  });
+
+  it("exposes review decision buttons with a featured control", () => {
+    const html = renderToStaticMarkup(createElement(AdminProjectReviewForm, { project }));
+    expect(html).toMatch(/name="decision"[^>]*value="APPROVE"|value="APPROVE"[^>]*name="decision"/);
+    expect(html).toMatch(/name="decision"[^>]*value="REJECT"|value="REJECT"[^>]*name="decision"/);
+    expect(html).toContain('name="featured"');
+    expect(html).toContain("Approve");
+    expect(html).toContain("Reject");
+
+    const readOnly = renderToStaticMarkup(createElement(AdminProjectReviewForm, { project, canWrite: false }));
+    expect(readOnly).toContain("Read only");
+    expect(readOnly).not.toContain('name="decision"');
+  });
+
+  it("allows all four admin roles to write projects but denies roleless sessions", () => {
+    for (const role of ["SUPER_ADMIN", "GENERAL_SECRETARY", "WING_LEAD", "PUBLICATION_EDITOR"] as const) {
+      expect(canWriteProjects({ ...admin, role })).toBe(true);
+    }
+    expect(canWriteProjects(null)).toBe(false);
+    expect(canWriteProjects({ ...admin, role: null })).toBe(false);
+  });
+});

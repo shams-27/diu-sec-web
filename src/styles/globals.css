@@ -1,0 +1,415 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1e3a5f;
+  --primary-foreground: #ffffff;
+  --secondary: #2563eb;
+  --secondary-foreground: #ffffff;
+  --muted: #e9eef5;
+  --muted-foreground: #475569;
+  --accent: #2563eb;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --border: #cbd5e1;
+  --input: #cbd5e1;
+  --ring: #1e3a5f;
+  --chart-1: #1e3a5f;
+  --chart-2: #2563eb;
+  --chart-3: #3b82f6;
+  --chart-4: #0ea5e9;
+  --chart-5: #64748b;
+  --radius: 0.625rem;
+  --space-section: 3rem;
+  --duration-ui: 250ms;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #1e3a5f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9eef5;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #cbd5e1;
+  --sidebar-ring: #1e3a5f;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-source-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-bebas);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --spacing-section: var(--space-section);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --card: #192134;
+  --card-foreground: #f8fafc;
+  --popover: #192134;
+  --popover-foreground: #f8fafc;
+  --primary: #60a5fa;
+  --primary-foreground: #0f172a;
+  --secondary: #2563eb;
+  --secondary-foreground: #ffffff;
+  --muted: #192134;
+  --muted-foreground: #94a3b8;
+  --accent: #60a5fa;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --border: #334155;
+  --input: #334155;
+  --ring: #60a5fa;
+  --chart-1: #60a5fa;
+  --chart-2: #3b82f6;
+  --chart-3: #38bdf8;
+  --chart-4: #818cf8;
+  --chart-5: #94a3b8;
+  --sidebar: #0f172a;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #60a5fa;
+  --sidebar-primary-foreground: #0f172a;
+  --sidebar-accent: #192134;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: #334155;
+  --sidebar-ring: #60a5fa;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes page-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pattern-drift {
+  from {
+    background-position: 0 0, 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 0 0, 0 0, 28px 28px, 28px 28px;
+  }
+}
+
+@layer components {
+  .skip-link {
+    @apply sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-50 focus-visible:border-2 focus-visible:border-foreground focus-visible:bg-card focus-visible:px-4 focus-visible:py-2 focus-visible:font-mono focus-visible:text-sm focus-visible:font-semibold focus-visible:uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring;
+  }
+  /* Token-only surfaces: the gradient follows the brand primary in light and dark mode. */
+  .hero-surface {
+    background:
+      radial-gradient(circle at 12% 18%, color-mix(in oklab, var(--primary) 16%, transparent), transparent 55%),
+      radial-gradient(circle at 88% 82%, color-mix(in oklab, var(--secondary) 12%, transparent), transparent 50%),
+      var(--card);
+  }
+  .dot-grid {
+    background-image: radial-gradient(color-mix(in oklab, var(--foreground) 18%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .card-lift {
+    @apply transition-[transform,box-shadow,border-color] duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-lg focus-within:-translate-y-0.5 focus-within:shadow-lg;
+  }
+  .pill {
+    @apply inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground;
+  }
+  .stat-value {
+    @apply font-heading text-4xl leading-none tracking-wide tabular-nums sm:text-5xl;
+  }
+  .admin-banner {
+    background-color: var(--card);
+    background-image:
+      radial-gradient(circle at 88% 12%, color-mix(in oklab, var(--primary) 14%, transparent), transparent 55%),
+      radial-gradient(color-mix(in oklab, var(--primary) 18%, transparent) 1px, transparent 1px);
+    background-size: auto, 14px 14px;
+  }
+  .rise-in {
+    /* backwards only: after the animation, hover transforms must still work. */
+    animation: rise-in 350ms ease-out backwards;
+  }
+  .stagger-in > * {
+    /* backwards only: after the animation, hover transforms must still work. */
+    animation: rise-in 350ms ease-out backwards;
+  }
+  .stagger-in > :nth-child(1) { animation-delay: 0ms; }
+  .stagger-in > :nth-child(2) { animation-delay: 60ms; }
+  .stagger-in > :nth-child(3) { animation-delay: 120ms; }
+  .stagger-in > :nth-child(4) { animation-delay: 180ms; }
+  .stagger-in > :nth-child(5) { animation-delay: 240ms; }
+  .stagger-in > :nth-child(6) { animation-delay: 300ms; }
+  .stagger-in > :nth-child(7) { animation-delay: 360ms; }
+  .stagger-in > :nth-child(n + 8) { animation-delay: 420ms; }
+  .link-underline {
+    @apply relative inline-block;
+  }
+  .link-underline::after {
+    content: "";
+    @apply absolute bottom-0 left-0 h-px w-full origin-left scale-x-0 bg-current transition-transform duration-200;
+  }
+  .link-underline:hover::after,
+  .link-underline:focus-visible::after {
+    @apply scale-x-100;
+  }
+  .pattern-surface {
+    background-image:
+      radial-gradient(circle at 82% 12%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 55%),
+      radial-gradient(circle at 8% 88%, color-mix(in oklab, var(--secondary) 8%, transparent), transparent 50%),
+      linear-gradient(to right, color-mix(in oklab, var(--border) 22%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--border) 22%, transparent) 1px, transparent 1px);
+    background-size: auto, auto, 28px 28px, 28px 28px;
+    animation: pattern-drift 8s linear infinite;
+  }
+  .display-title {
+    @apply font-heading text-6xl leading-[1.05] tracking-wide sm:text-8xl;
+  }
+  .page-title {
+    @apply font-heading text-5xl leading-[1.05] tracking-wide sm:text-7xl;
+  }
+  .section-title {
+    @apply font-heading text-4xl tracking-wide sm:text-5xl;
+  }
+  .eyebrow {
+    @apply font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary;
+  }
+  .lead-text {
+    @apply max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl;
+  }
+}
+
+::view-transition-old(.page-fade) {
+  animation: 120ms ease-out both page-fade-out;
+}
+
+::view-transition-new(.page-fade) {
+  animation: 200ms ease-in both page-fade-in;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+.nav-drawer {
+  transform: translateX(-100%);
+  transition:
+    transform 220ms ease-out,
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+.nav-drawer[open] {
+  transform: translateX(0);
+}
+@starting-style {
+  .nav-drawer[open] {
+    transform: translateX(-100%);
+  }
+}
+.nav-drawer::backdrop {
+  background: rgb(0 0 0 / 0);
+  transition:
+    background-color 220ms ease-out,
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+.nav-drawer[open]::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+@starting-style {
+  .nav-drawer[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .stagger-in > *,
+  .pattern-surface {
+    animation: none;
+  }
+  .nav-drawer,
+  .nav-drawer::backdrop {
+    transition: none;
+  }
+  .link-underline::after {
+    transition: none;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* Public-only editorial brutalism: token colours, square surfaces, hard rules. */
+.public-brutal,
+.public-brutal * {
+  border-radius: 0;
+}
+.public-brutal :is(.hero-surface, .card-lift) {
+  border: 2px solid var(--foreground);
+  box-shadow: 6px 6px 0 var(--primary);
+}
+.public-brutal .hero-surface {
+  border-top-width: 6px;
+}
+.public-brutal .card-lift:hover,
+.public-brutal .card-lift:focus-within {
+  box-shadow: 8px 8px 0 var(--primary);
+}
+.public-brutal .section-title {
+  border-bottom: 2px solid var(--foreground);
+  padding-bottom: 0.25rem;
+}
+.public-brutal .eyebrow {
+  font-weight: 800;
+  letter-spacing: 0.24em;
+}
+.public-brutal .pill {
+  border-width: 2px;
+  border-color: var(--foreground);
+}
+.public-brutal [class*="bg-primary"] {
+  border: 2px solid var(--foreground);
+}
+.public-brutal .nav-drawer {
+  border-right: 4px solid var(--foreground);
+  box-shadow: 8px 0 0 var(--primary);
+}
+.public-brutal .brutal-stats > div {
+  border-left: 6px solid var(--primary);
+}
+.public-brutal .brutal-stats dd.stat-value {
+  @apply text-[2.5rem] md:text-5xl xl:text-[3.75rem];
+}
+.public-brutal .brutal-callout {
+  border: 2px solid var(--foreground);
+  box-shadow: 6px 6px 0 var(--foreground);
+}
+
+/* Admin uses the public brutalist layer with denser mono labels. */
+.admin-surface {
+  font-family: var(--font-source-sans), sans-serif;
+  color: var(--foreground);
+}
+.admin-surface :is(h1, h2, h3) {
+  font-family: var(--font-bebas), sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--foreground);
+}
+.admin-surface h1 {
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  line-height: 1.05;
+}
+.admin-surface h2 {
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  line-height: 1.15;
+}
+.admin-surface h3 {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.admin-surface th {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  background-color: color-mix(in oklab, var(--muted) 65%, var(--card));
+}
+.admin-surface .pill {
+  font-family: var(--font-geist-mono), monospace;
+  letter-spacing: 0.16em;
+}
+.admin-surface .dot-grid {
+  background-image: radial-gradient(color-mix(in oklab, var(--primary) 12%, transparent) 1px, transparent 1px);
+}
+.admin-surface .admin-banner {
+  border: 2px solid var(--foreground);
+  box-shadow: 6px 6px 0 var(--primary);
+}
+/* The 4px active-nav bar would lose all blue fill to the blanket bg-primary rule. */
+.admin-surface nav span[class*="bg-primary"] {
+  border: 0;
+}
