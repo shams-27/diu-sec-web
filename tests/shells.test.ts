@@ -2,9 +2,26 @@ import { readFileSync } from "node:fs";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AdminShell } from "../src/shared/shell/AdminShell";
 import { PublicShell } from "../src/shared/shell/PublicShell";
+
+vi.mock("../src/shared/auth/use-session", () => ({
+  useSession: () => ({
+    state: {
+      kind: "ready",
+      user: {
+        sub: "admin@diu.edu.bd",
+        email: "admin@diu.edu.bd",
+        name: "Admin",
+        id: "user-1",
+        role: "SUPER_ADMIN",
+        wingId: null,
+      },
+    },
+    refresh: async () => ({ kind: "ready" }),
+  }),
+}));
 
 const PUBLIC_ROUTES = [
   "/committee",
@@ -88,11 +105,39 @@ describe("shells", () => {
     expect(html).toContain("© DIU SEC. All rights reserved.");
   });
 
-  it("exposes admin navigation and a first skip link", () => {
+  it("renders the reference admin shell with all A-01 to A-12 sections", () => {
+    const shell = shellSource("AdminShell.tsx");
+    const sidebar = shellSource("AdminSidebar.tsx");
     const html = renderShell(createElement(AdminShell, null, "Admin page"));
 
-    expect(html.indexOf("Skip to content")).toBeLessThan(html.indexOf('aria-label="DIU SEC admin"'));
-    expect(html).toContain('<main id="main-content"');
+    expect(html.indexOf("Skip to content")).toBeLessThan(html.indexOf("<details"));
+    expect(html).toContain('href="#main"');
+    expect(html).toContain('id="main"');
+    expect(html).toContain("<details");
+    expect(html).toContain("Admin menu");
+    expect(html).toContain('aria-label="Admin navigation"');
+    expect(html).toContain("hidden w-64 shrink-0 border-r border-border bg-card p-4 lg:block");
+    expect(shell).toContain("<AdminSidebar links={links} />");
+    expect(sidebar).toContain('aria-current={active ? "page" : undefined}');
+    for (const label of [
+      "A-01 Dashboard",
+      "A-02 Members",
+      "A-03 Committee",
+      "A-04 Wings",
+      "A-05 Events",
+      "A-06 Certificates",
+      "A-07 Magazine",
+      "A-08 Projects",
+      "A-09 Hall of Fame",
+      "A-10 Notices",
+      "A-11 Resources",
+      "A-11 Sponsors",
+      "A-11 Gallery",
+      "A-12 Access",
+      "A-12 Audit",
+    ]) {
+      expect(html).toContain(label);
+    }
     for (const href of [
       "/admin",
       "/admin/members",
@@ -107,8 +152,27 @@ describe("shells", () => {
       "/admin/resources",
       "/admin/sponsors",
       "/admin/gallery",
+      "/admin/access",
+      "/admin/audit",
     ]) {
       expect(html).toContain(`href="${href}"`);
     }
+  });
+
+  it("renders the reference admin banner, logo and role pill without sign-in controls", () => {
+    const shell = shellSource("AdminShell.tsx");
+    const html = renderShell(createElement(AdminShell, null, "Admin page"));
+
+    expect(shell).toContain("admin-banner flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6");
+    expect(html).toContain('<img src="/sec_logo.png" alt="DIU SEC" width="82" height="40"');
+    expect(html).toContain('class="h-10 w-auto"');
+    expect(html).toContain("Administration");
+    expect(html).toContain("DIU SEC control room");
+    expect(html).toContain('<span class="pill">SUPER ADMIN</span>');
+    expect(html).toContain('href="/"');
+    expect(html).toContain("View site");
+    expect(shell).not.toContain("SignOutButton");
+    expect(shell).not.toContain("AuthButtons");
+    expect(html).not.toContain("Sign in");
   });
 });

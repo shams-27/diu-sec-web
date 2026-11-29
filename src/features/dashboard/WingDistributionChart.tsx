@@ -1,41 +1,33 @@
-export interface WingChartEntry {
-  name: string;
-  members: number;
-}
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { dto } from "../../shared/contracts";
 
-/** CSS-only bar chart; widths are relative to the largest wing. */
-export function WingDistributionChart({ entries }: { entries: readonly WingChartEntry[] }) {
-  if (entries.length === 0) {
-    return (
-      <p className="border-2 border-border bg-muted p-4 font-mono text-sm text-muted-foreground" role="status">
-        No wing data available
-      </p>
-    );
+export function WingDistributionChart({ data }: { data: dto.DashboardChartEntryDto[] }) {
+  if (data.length === 0) {
+    return <p className="text-sm text-muted-foreground">No wings to chart yet.</p>;
   }
 
-  const max = Math.max(...entries.map((entry) => entry.members), 1);
-
   return (
-    <ul className="space-y-4" aria-label="Approved members by wing">
-      {entries.map((entry) => (
-        <li key={entry.name}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wide">{entry.name}</span>
-            <span className="font-mono text-sm tabular-nums text-muted-foreground">{entry.members} members</span>
-          </div>
-          <div
-            className="mt-2 h-3 w-full border-2 border-foreground bg-muted"
-            role="img"
-            aria-label={`${entry.name}: ${entry.members} members`}
-          >
-            <div
-              aria-hidden="true"
-              className="h-full bg-primary transition-[width] duration-300 ease-out motion-reduce:transition-none"
-              style={{ width: `${(entry.members / max) * 100}%` }}
+    <figure>
+      <div className="h-72 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} layout="vertical" margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
+            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+            <XAxis type="number" allowDecimals={false} stroke="var(--muted-foreground)" />
+            <YAxis type="category" dataKey="name" width={180} stroke="var(--muted-foreground)" />
+            <Tooltip
+              contentStyle={{
+                background: "var(--card)",
+                border: "1px solid var(--border)",
+                color: "var(--foreground)",
+              }}
             />
-          </div>
-        </li>
-      ))}
-    </ul>
+            <Bar dataKey="members" fill="var(--chart-1)" radius={[0, 6, 6, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <figcaption className="sr-only">
+        Active members by wing: {data.map((row) => `${row.name}: ${row.members}`).join("; ")}.
+      </figcaption>
+    </figure>
   );
 }
