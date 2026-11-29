@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
@@ -64,12 +65,12 @@ export function WingList({ wings }: { wings: readonly dto.WingDetailDto[] }) {
                 )}
                 {cores.length > 0 ? ` · ${cores.length} core` : ""}
               </p>
-              <a
-                href={`/wings/${wing.slug}`}
+              <Link
+                to={`/wings/${wing.slug}`}
                 className="inline-flex items-center gap-1 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 View wing <ArrowUpRight aria-hidden="true" className="size-4" />
-              </a>
+              </Link>
             </div>
           </li>
         );

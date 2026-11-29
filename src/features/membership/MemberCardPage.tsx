@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
 import { MemberIdCard, type MemberCardData } from "./MemberIdCard";
@@ -14,7 +14,7 @@ function cardMessageFor(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-/** Module 04 detail: the public DTO is authoritative; the signed PDF token stays client-side. */
+/** Module 04 detail: the public card DTO is authoritative; PDFs are rendered in the browser. */
 export function MemberCardPage() {
   const { memberId = "" } = useParams();
   const [state, setState] = useState<CardState>({ kind: "loading" });
@@ -31,13 +31,7 @@ export function MemberCardPage() {
     setState({ kind: "loading" });
     apiGet<dto.MemberCardDto>(`/api/members/public/${encodeURIComponent(memberId)}`)
       .then((member) => {
-        if (!active) return;
-        const card: MemberCardData = {
-          ...member,
-          memberId,
-          cardToken: sessionStorage.getItem(`diu-sec-card-${memberId}`) ?? "",
-        };
-        setState({ kind: "ready", member: card });
+        if (active) setState({ kind: "ready", member });
       })
       .catch((error: unknown) => {
         if (active) setState({ kind: "error", message: cardMessageFor(error, "Could not load the member card") });
@@ -76,12 +70,12 @@ export function MemberCardPage() {
       ) : null}
       {state.kind === "ready" ? <MemberIdCard member={state.member} /> : null}
 
-      <a
-        href="/join"
+      <Link
+        to="/join"
         className="inline-block rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Back to application
-      </a>
+      </Link>
     </div>
   );
 }

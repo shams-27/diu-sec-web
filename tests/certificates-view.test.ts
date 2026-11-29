@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import {
   LookupForm,
@@ -9,7 +10,7 @@ import {
   VerifyErrorView,
   VerifyLoadingView,
 } from "../src/features/certificates/VerifyPage";
-import { VerifyView } from "../src/features/certificates/VerifyDetailPage";
+import { VerifyNotFoundView, VerifyView } from "../src/features/certificates/VerifyDetailPage";
 import {
   AdminCertificatesErrorView,
   AdminCertificatesLoadingView,
@@ -28,6 +29,8 @@ import type { dto, SessionUser } from "../src/shared/contracts";
 const CERT_ID = "DIU-SEC-CERT-ABC123";
 const lookupSource = readFileSync("src/features/certificates/VerifyPage.tsx", "utf8");
 const detailSource = readFileSync("src/features/certificates/VerifyDetailPage.tsx", "utf8");
+const render = (node: ReturnType<typeof createElement>) =>
+  renderToStaticMarkup(createElement(MemoryRouter, null, node));
 
 const certificate: dto.CertificateAdminDto = {
   id: "cert-row-1",
@@ -127,7 +130,7 @@ describe("certificate views", () => {
       revokeReason: null,
     };
     const valid: dto.VerifyDto = { status: "VALID", certificate };
-    const html = renderToStaticMarkup(createElement(VerifyView, { result: valid }));
+    const html = render(createElement(VerifyView, { result: valid }));
 
     expect(html).toContain("Verification result");
     expect(detailSource).toContain('eyebrow="Verification result"');
@@ -144,7 +147,7 @@ describe("certificate views", () => {
     expect(html).toContain("Download PDF ↗");
     expect(html).toContain("← Verify another certificate");
 
-    const revoked = renderToStaticMarkup(
+    const revoked = render(
       createElement(VerifyView, {
         result: {
           status: "REVOKED",
@@ -160,13 +163,25 @@ describe("certificate views", () => {
     expect(revoked).toContain("Revoked on 21 Nov 2026 — Duplicate credential.");
     expect(revoked).not.toContain("Download PDF ↗");
 
-    const notFound = renderToStaticMarkup(
-      createElement(VerifyView, { result: { status: "NOT_FOUND" }, rawId: CERT_ID }),
-    );
+    const notFound = render(createElement(VerifyView, { result: { status: "NOT_FOUND" }, rawId: CERT_ID }));
     expect(notFound).toContain("Certificate not found");
     expect(notFound).toContain(`No DIU SEC certificate matches “${CERT_ID}”`);
     expect(notFound).toContain("Try another ID");
     expect(notFound).not.toContain("Download PDF ↗");
+  });
+
+  it("renders the reference not-found state for a malformed certificate ID", () => {
+    const malformed = "bad-id";
+    const html = render(createElement(VerifyNotFoundView, { rawId: malformed }));
+
+    expect(html).toContain("Verification result");
+    expect(html).toContain("Certificate not found");
+    expect(html).toContain(`No DIU SEC certificate matches “${malformed}”. Check the ID and try again.`);
+    expect(html).toContain("Try another ID");
+    expect(html).toContain("Issued certificates appear here as soon as an officer publishes them.");
+    expect(detailSource).toContain('kind: "not-found"');
+    expect(detailSource.split('to="/verify"').length - 1).toBe(2);
+    expect(detailSource).not.toContain('href="/verify"');
   });
 
   it("renders verify loading and retryable error states", async () => {

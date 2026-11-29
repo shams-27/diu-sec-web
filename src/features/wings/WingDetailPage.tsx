@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { apiGet } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
 import { PageHero } from "../../shared/ui/PageHero";
@@ -23,12 +23,12 @@ export function WingDetailView({ wing }: { wing: dto.WingDetailDto }) {
     <div className="space-y-10">
       <PageHero eyebrow="DIU SEC wing" title={wing.name} description={wing.description}>
         <div className="flex flex-wrap gap-3">
-          <a
-            href="/join"
+          <Link
+            to="/join"
             className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Join this wing
-          </a>
+          </Link>
           {wing.syllabusUrl ? (
             <a
               href={wing.syllabusUrl}
@@ -88,12 +88,12 @@ export function WingDetailView({ wing }: { wing: dto.WingDetailDto }) {
         )}
       </section>
 
-      <a
-        href="/wings"
+      <Link
+        to="/wings"
         className="inline-block rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         ← All wings
-      </a>
+      </Link>
     </div>
   );
 }

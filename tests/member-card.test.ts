@@ -11,7 +11,13 @@ const card = read("src/features/membership/MemberIdCard.tsx");
 const join = read("src/features/membership/JoinPage.tsx");
 const detail = read("src/features/membership/MemberCardPage.tsx");
 const router = read("src/app/router.tsx");
+const packageJson = read("package.json");
 const sources = `${form}\n${card}\n${join}\n${detail}`;
+
+const BUTTON_OUTLINE_CLASS =
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2";
+const SUBMIT_CLASS =
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground hover:bg-primary/80 h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 w-full sm:w-auto";
 
 const member: dto.MemberCardDto = {
   id: "member-1",
@@ -72,6 +78,24 @@ describe("member card", () => {
     expect(html).toContain("Download PDF");
   });
 
+  it("uses the exact composed reference button classes", () => {
+    expect(card.split(`className="${BUTTON_OUTLINE_CLASS}"`).length - 1).toBe(2);
+    expect(card.split("disabled={busy}").length - 1).toBe(2);
+    expect(form).toContain(`className="${SUBMIT_CLASS}"`);
+  });
+
+  it("exports the card PDF in the browser with pdf-lib", () => {
+    expect(card).toContain('from "pdf-lib"');
+    expect(card).toContain("PDFDocument.create()");
+    expect(card).toContain("embedPng");
+    expect(card).toContain("addPage([WIDTH, HEIGHT])");
+    expect(card).toContain("page.drawImage");
+    expect(card).not.toContain("/card.pdf");
+    expect(packageJson).toContain('"pdf-lib"');
+    expect(sources).not.toContain("cardToken");
+    expect(sources).not.toContain("diu-sec-card-");
+  });
+
   it("renders ACTIVE and INVALID card states", () => {
     const active = renderToStaticMarkup(
       createElement(MemberIdCard, {
@@ -95,6 +119,9 @@ describe("member card", () => {
     expect(detail).toContain("Your club card");
     expect(detail).toContain("The status always reflects the latest review decision.");
     expect(detail).toContain("Back to application");
+    expect(detail).toContain("<Link");
+    expect(detail).toContain('to="/join"');
+    expect(detail).not.toContain('href="/join"');
     expect(detail).toContain("MemberCardDto");
   });
 });

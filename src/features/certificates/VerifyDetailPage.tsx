@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { certIdSchema } from "@diu-sec/contracts";
 import { CheckCircle2, ShieldX } from "lucide-react";
 import { apiGet } from "../../shared/api/client";
@@ -11,36 +11,39 @@ import { certificateMessageFor, VerifyErrorView, VerifyLoadingView } from "./Ver
 type DetailState =
   | { kind: "loading" }
   | { kind: "ready"; result: dto.VerifyDto }
+  | { kind: "not-found" }
   | { kind: "error"; message: string };
 
 function formatDate(value: string, style: "long" | "medium"): string {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: style, timeZone: "UTC" }).format(new Date(value));
 }
 
+export function VerifyNotFoundView({ rawId }: { rawId: string }) {
+  return (
+    <div className="mx-auto max-w-2xl space-y-8">
+      <PageHero
+        eyebrow="Verification result"
+        title="Certificate not found"
+        description={`No DIU SEC certificate matches “${rawId}”. Check the ID and try again.`}
+      >
+        <Link
+          to="/verify"
+          className="inline-block rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Try another ID
+        </Link>
+      </PageHero>
+      <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        Issued certificates appear here as soon as an officer publishes them.
+      </p>
+    </div>
+  );
+}
+
 export function VerifyView({ result, rawId = "" }: { result: dto.VerifyDto; rawId?: string }) {
   const certificate = result.certificate;
 
-  if (!certificate) {
-    return (
-      <div className="mx-auto max-w-2xl space-y-8">
-        <PageHero
-          eyebrow="Verification result"
-          title="Certificate not found"
-          description={`No DIU SEC certificate matches “${rawId}”. Check the ID and try again.`}
-        >
-          <a
-            href="/verify"
-            className="inline-block rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Try another ID
-          </a>
-        </PageHero>
-        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Issued certificates appear here as soon as an officer publishes them.
-        </p>
-      </div>
-    );
-  }
+  if (!certificate) return <VerifyNotFoundView rawId={rawId} />;
 
   const valid = result.status === "VALID";
   const StatusIcon = valid ? CheckCircle2 : ShieldX;
@@ -106,12 +109,12 @@ export function VerifyView({ result, rawId = "" }: { result: dto.VerifyDto; rawI
             </a>
           ) : null}
         </div>
-        <a
-          href="/verify"
+        <Link
+          to="/verify"
           className="inline-block rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           ← Verify another certificate
-        </a>
+        </Link>
       </section>
     </div>
   );
@@ -127,7 +130,7 @@ export function VerifyDetailPage() {
     let active = true;
     const parsed = certIdSchema.safeParse(certId);
     if (!parsed.success) {
-      setState({ kind: "error", message: "Invalid certificate ID" });
+      setState({ kind: "not-found" });
       return () => {
         active = false;
       };
@@ -149,11 +152,9 @@ export function VerifyDetailPage() {
     <section className="space-y-8">
       {state.kind === "loading" ? <VerifyLoadingView /> : null}
       {state.kind === "error" ? (
-        <VerifyErrorView
-          message={state.message}
-          onRetry={state.message === "Invalid certificate ID" ? undefined : () => setAttempt((value) => value + 1)}
-        />
+        <VerifyErrorView message={state.message} onRetry={() => setAttempt((value) => value + 1)} />
       ) : null}
+      {state.kind === "not-found" ? <VerifyNotFoundView rawId={certId} /> : null}
       {state.kind === "ready" ? <VerifyView result={state.result} rawId={certId} /> : null}
     </section>
   );

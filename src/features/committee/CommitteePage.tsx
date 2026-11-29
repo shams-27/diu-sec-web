@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { sessionFilterSchema } from "@diu-sec/contracts";
 import { apiGet, ApiError } from "../../shared/api/client";
 import type { dto } from "../../shared/contracts";
@@ -89,9 +89,9 @@ export function CommitteeSessions({
       ) : (
         <nav aria-label="Committee sessions" className="flex flex-wrap gap-2">
           {sessions.map((session) => (
-            <a
+            <Link
               key={session.id}
-              href={`/committee?year=${session.year}`}
+              to={`/committee?year=${session.year}`}
               aria-current={selected?.id === session.id ? "page" : undefined}
               className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selected?.id === session.id
@@ -101,7 +101,7 @@ export function CommitteeSessions({
             >
               {session.year}
               {session.isCurrent ? " · current" : ""}
-            </a>
+            </Link>
           ))}
         </nav>
       )}

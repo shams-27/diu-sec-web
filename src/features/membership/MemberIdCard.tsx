@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PDFDocument } from "pdf-lib";
 import type { dto } from "../../shared/contracts";
 
-/** Card detail DTO plus the signed token returned only by the application POST. */
-export type MemberCardData = dto.MemberCardDto & { memberId?: string; cardToken?: string };
+export type MemberCardData = dto.MemberCardDto;
 
 const WIDTH = 1000;
 const HEIGHT = 600;
@@ -18,9 +18,9 @@ export function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: n
 
 export function MemberIdCard({ member }: { member: MemberCardData }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [busy, setBusy] = useState(false);
   const watermark =
     member.status === "APPROVED" ? "ACTIVE" : member.status === "PENDING" ? "PENDING APPROVAL" : "INVALID";
-  const pdfUrl = `/api/members/${encodeURIComponent(member.memberId ?? member.id)}/card.pdf?token=${encodeURIComponent(member.cardToken ?? "")}`;
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -98,17 +98,27 @@ export function MemberIdCard({ member }: { member: MemberCardData }) {
     void document.fonts.ready.then(draw);
   }, [draw]);
 
-  function downloadPng() {
+  async function download(format: "png" | "pdf") {
     draw();
-    canvasRef.current?.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `diu-sec-id-${member.studentId}.png`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-    }, "image/png");
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setBusy(true);
+    try {
+      const blob = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob((result) => (result ? resolve(result) : reject(new Error("PNG export failed"))), "image/png"),
+      );
+      if (format === "png") {
+        saveBlob(blob, `diu-sec-id-${member.studentId}.png`);
+        return;
+      }
+      const pdf = await PDFDocument.create();
+      const image = await pdf.embedPng(new Uint8Array(await blob.arrayBuffer()));
+      const page = pdf.addPage([WIDTH, HEIGHT]);
+      page.drawImage(image, { x: 0, y: 0, width: WIDTH, height: HEIGHT });
+      saveBlob(new Blob([new Uint8Array(await pdf.save())], { type: "application/pdf" }), `diu-sec-id-${member.studentId}.pdf`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -129,18 +139,30 @@ export function MemberIdCard({ member }: { member: MemberCardData }) {
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          onClick={downloadPng}
-          className="rounded-lg border border-border bg-background px-5 py-2.5 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          disabled={busy}
+          onClick={() => void download("png")}
+          className="group/button inline-flex shrink-0 items-center justify-center rounded-lg border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2"
         >
           Download PNG
         </button>
-        <a
-          href={pdfUrl}
-          className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void download("pdf")}
+          className="group/button inline-flex shrink-0 items-center justify-center rounded-lg border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2"
         >
           Download PDF
-        </a>
+        </button>
       </div>
     </div>
   );
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
