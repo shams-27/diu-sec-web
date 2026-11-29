@@ -123,6 +123,30 @@ describe("A-12 access views", () => {
     expect(editable).toContain('value="wing-1"');
   });
 
+  it("labels the unchanged-wing option accurately when the role can be cleared", () => {
+    const html = renderToStaticMarkup(
+      createElement(AccessList, {
+        users: [accessRow],
+        wings: [{ id: "wing-1", slug: "web-mobile", name: "Web & Mobile Development" }],
+        canWrite: true,
+        onSave: vi.fn(),
+      }),
+    );
+    expect(html).toContain("Keep current wing (cleared with No role)");
+    expect(html).not.toContain(">Keep current wing</option>");
+  });
+
+  it("keeps the wide access and audit tables keyboard-scrollable", () => {
+    for (const html of [
+      renderToStaticMarkup(createElement(AccessList, { users: [accessRow] })),
+      renderToStaticMarkup(createElement(AuditList, { rows: [auditRow] })),
+    ]) {
+      expect(html).toContain('role="region"');
+      expect(html).toContain('tabindex="0"');
+      expect(html).toContain("scroll horizontally");
+    }
+  });
+
   it("renders audit rows and an empty state without mutation controls", () => {
     const html = renderToStaticMarkup(createElement(AuditList, { rows: [auditRow] }));
     expect(html).toContain("UPDATE");

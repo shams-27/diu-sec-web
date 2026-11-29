@@ -116,7 +116,7 @@ export function AccessList({
                     <label className="block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Wing
                       <select name="wingId" defaultValue={user.wingId ?? ""} className="mt-1 block border-2 border-foreground bg-background px-2 py-1 text-sm">
-                        <option value="">Keep current wing</option>
+                        <option value="">Keep current wing (cleared with No role)</option>
                         {wings.map((wing) => (
                           <option key={wing.id} value={wing.id}>{wing.name}</option>
                         ))}

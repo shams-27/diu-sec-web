@@ -16,5 +16,3 @@ Copy `.env.example` to `.env` if needed. `VITE_API_URL` is empty by default, so 
 `@diu-sec/contracts` is a local `file:../diu-sec-api/src/packages/contracts` dependency; keep `diu-sec-api` as a sibling repo before installing. It is the single validator source shared by both repos.
 
 Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm e2e` (starts the API and web servers), `pnpm build`.
-
-Bootstrap repos are local only: no remote or commit is part of this bootstrap.
