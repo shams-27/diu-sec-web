@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -106,9 +107,9 @@ describe("A-12 access views", () => {
     const html = renderToStaticMarkup(createElement(AccessList, { users: [accessRow] }));
     expect(html).toContain(accessRow.email);
     expect(html).toContain("WING_LEAD");
-    expect(html).toContain("Web &amp; Mobile Development");
+    expect(html).not.toContain("Web &amp; Mobile Development");
     expect(html).not.toContain('name="role"');
-    expect(renderToStaticMarkup(createElement(AccessList, { users: [] }))).toContain("No users found");
+    expect(renderToStaticMarkup(createElement(AccessList, { users: [] }))).toContain("No admin users yet. Seed a super admin to get started.");
 
     const editable = renderToStaticMarkup(
       createElement(AccessList, {
@@ -123,7 +124,7 @@ describe("A-12 access views", () => {
     expect(editable).toContain('value="wing-1"');
   });
 
-  it("labels the unchanged-wing option accurately when the role can be cleared", () => {
+  it("uses the reference no-wing option", () => {
     const html = renderToStaticMarkup(
       createElement(AccessList, {
         users: [accessRow],
@@ -132,18 +133,18 @@ describe("A-12 access views", () => {
         onSave: vi.fn(),
       }),
     );
-    expect(html).toContain("Keep current wing (cleared with No role)");
-    expect(html).not.toContain(">Keep current wing</option>");
+    expect(html).toContain(">No wing</option>");
+    expect(html).not.toContain("Keep current wing");
   });
 
-  it("keeps the wide access and audit tables keyboard-scrollable", () => {
+  it("keeps the wide access and audit tables in a horizontal scroll wrapper", () => {
     for (const html of [
       renderToStaticMarkup(createElement(AccessList, { users: [accessRow] })),
       renderToStaticMarkup(createElement(AuditList, { rows: [auditRow] })),
     ]) {
-      expect(html).toContain('role="region"');
-      expect(html).toContain('tabindex="0"');
-      expect(html).toContain("scroll horizontally");
+      expect(html).toContain('class="overflow-x-auto rounded-xl border border-border"');
+      expect(html).not.toContain('role="region"');
+      expect(html).not.toContain('tabindex="0"');
     }
   });
 
@@ -154,7 +155,7 @@ describe("A-12 access views", () => {
     expect(html).toContain(auditRow.actorEmail ?? "");
     expect(html).toContain(auditRow.createdAt);
     expect(html).not.toContain("<button");
-    expect(renderToStaticMarkup(createElement(AuditList, { rows: [] }))).toContain("No audit entries");
+    expect(renderToStaticMarkup(createElement(AuditList, { rows: [] }))).toContain("No audit entries match these filters.");
   });
 
   it("uses API messages and falls back for generic errors", () => {
@@ -177,5 +178,45 @@ describe("A-12 access views", () => {
   it("renders visible headings for the two admin routes", () => {
     expect(renderToStaticMarkup(createElement(AdminAccessPage))).toContain("Access");
     expect(renderToStaticMarkup(createElement(AdminAuditPage))).toContain("Audit");
+  });
+
+  it("uses the reference A-12 access and audit markup with presentation-only gates", () => {
+    const accessSource = readFileSync("src/features/access/AdminAccessPage.tsx", "utf8");
+    for (const text of [
+      "Access &amp; roles",
+      "Assign club roles and wings. Every change is written to the immutable audit log.",
+      ">User</th>",
+      ">Role &amp; wing</th>",
+      "No admin users yet. Seed a super admin to get started.",
+      "No role (no admin access)",
+      "No wing",
+      "/api/admin/access",
+      "Presentation only: the API re-checks A-12 permissions on every read and write.",
+    ]) {
+      expect(accessSource).toContain(text);
+    }
+
+    const auditSource = readFileSync("src/features/access/AdminAuditPage.tsx", "utf8");
+    for (const text of [
+      "Read-only activity history. Entries cannot be edited or deleted.",
+      "Action\n              <select name=\"action\"",
+      "Entity\n              <input name=\"entity\"",
+      "Actor email\n              <input name=\"email\"",
+      "From\n              <input name=\"from\"",
+      "To\n              <input name=\"to\"",
+      "<option value=\"\">All</option>",
+      ">Apply filters</button>",
+      ">When</th>",
+      ">Actor</th>",
+      ">Action</th>",
+      ">Entity</th>",
+      ">ID</th>",
+      "No audit entries match these filters.",
+      'log.actor?.email ?? log.actorEmail ?? "System"',
+      "/api/admin/audit",
+      "Presentation only: the API re-checks A-12 read permission.",
+    ]) {
+      expect(auditSource).toContain(text);
+    }
   });
 });

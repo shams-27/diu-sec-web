@@ -215,4 +215,33 @@ describe("magazine views", () => {
     expect(html).toContain("← All issues");
   });
 
+  it("uses the reference A-07 CMS labels, issue cards and article decision form", () => {
+    const adminSource = readFileSync("src/features/magazine/AdminMagazinePage.tsx", "utf8");
+    for (const text of [
+      "Magazine CMS",
+      "Publish issue PDFs and review student articles before they go live.",
+      "New issue",
+      "Create issue",
+      "Articles awaiting review",
+      "No submitted articles right now.",
+      ">Article</th>",
+      ">Submitted</th>",
+      ">Decision</th>",
+      "Assign to issue",
+      "Edit before deciding",
+      ">Published</span>",
+      ">Draft</span>",
+      ">Featured</span>",
+    ]) {
+      expect(adminSource).toContain(text);
+    }
+
+    const form = renderToStaticMarkup(
+      createElement(AdminArticleModerationForm, { article, issues: [issue], onSubmit: vi.fn() }),
+    );
+    expect(form).toContain("Assign to issue");
+    expect(form).toContain("Edit before deciding");
+    expect(form).toContain(">Approve</button>");
+    expect(form).toContain(">Reject</button>");
+  });
 });

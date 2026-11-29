@@ -1,4 +1,5 @@
 import { NOTICE_CATEGORIES } from "@diu-sec/contracts";
+import { Bell } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiGet, apiPost } from "../../shared/api/client";
 import { useSession } from "../../shared/auth/use-session";
@@ -10,10 +11,19 @@ type AdminState =
   | { kind: "ready"; notices: dto.NoticeDto[] }
   | { kind: "error"; message: string };
 
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
-  "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const primaryButtonClass =
+  "w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const local = (date: string | null) => (date ? date.slice(0, 16) : "");
+const noticeStatus = (notice: dto.NoticeDto, now: number) =>
+  notice.publishAt && Date.parse(notice.publishAt) > now
+    ? "Scheduled"
+    : notice.expireAt && Date.parse(notice.expireAt) <= now
+      ? "Expired"
+      : "Live";
 
 /** Presentation only: A-10 permissions are re-checked by the API on every write. */
 export function canWriteNotices(user: SessionUser | null): boolean {
@@ -50,53 +60,89 @@ export function AdminNoticeForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5" aria-label="Notice editor">
-      <h2 className="font-heading text-2xl tracking-wide">{notice ? "Edit notice" : "Add notice"}</h2>
-      <label className={labelClass}>
+    <form
+      onSubmit={onSubmit}
+      className={notice ? "mt-3 grid gap-2 sm:grid-cols-2" : "mt-4 grid gap-3 sm:grid-cols-2"}
+      aria-label={`${notice ? "Edit" : "Publish"} notice`}
+    >
+      {notice ? <input type="hidden" name="id" value={notice.id} /> : null}
+      <label className="text-xs font-medium">
         Title
-        <input name="title" required minLength={3} maxLength={150} defaultValue={notice?.title ?? ""} className={fieldClass} />
+        <input
+          name="title"
+          required
+          minLength={3}
+          maxLength={150}
+          defaultValue={notice?.title ?? ""}
+          disabled={busy}
+          className={inputClass}
+        />
       </label>
-      <label className={labelClass}>
+      <label className="text-xs font-medium">
+        Category
+        <select
+          name="category"
+          defaultValue={notice?.category ?? "CAMPUS"}
+          disabled={busy}
+          className={inputClass}
+        >
+          {NOTICE_CATEGORIES.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-xs font-medium sm:col-span-2">
         Body
-        <textarea name="body" required minLength={10} maxLength={3000} rows={4} defaultValue={notice?.body ?? ""} className={fieldClass} />
+        <textarea
+          name="body"
+          required
+          minLength={10}
+          maxLength={3000}
+          rows={3}
+          defaultValue={notice?.body ?? ""}
+          disabled={busy}
+          className={inputClass}
+        />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          Category
-          <select name="category" defaultValue={notice?.category ?? "RECRUITMENT"} className={fieldClass}>
-            {NOTICE_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={labelClass}>
-          Publish at (UTC)
-          <input
-            name="publishAt"
-            type="datetime-local"
-            required
-            defaultValue={notice?.publishAt?.slice(0, 16) ?? ""}
-            className={fieldClass}
-          />
-        </label>
-      </div>
-      <label className={labelClass}>
-        Expires at (UTC, optional)
+      <label className="text-xs font-medium">
+        Publish at (UTC)
+        <input
+          name="publishAt"
+          type="datetime-local"
+          required
+          defaultValue={notice ? local(notice.publishAt) : local(new Date().toISOString())}
+          disabled={busy}
+          className={inputClass}
+        />
+      </label>
+      <label className="text-xs font-medium">
+        Expire at (UTC, optional)
         <input
           name="expireAt"
           type="datetime-local"
-          defaultValue={notice?.expireAt?.slice(0, 16) ?? ""}
-          className={fieldClass}
+          defaultValue={notice?.expireAt ? local(notice.expireAt) : ""}
+          disabled={busy}
+          className={inputClass}
         />
       </label>
-      <label className="flex items-center gap-3 font-mono text-xs font-semibold uppercase tracking-wide">
-        <input name="pinned" type="checkbox" defaultChecked={notice?.pinned ?? false} className="h-4 w-4" />
-        Pinned notice
+      <label className="flex items-center gap-2 text-xs font-medium">
+        <input
+          name="pinned"
+          type="checkbox"
+          defaultChecked={notice?.pinned ?? false}
+          disabled={busy}
+          className="h-4 w-4 rounded border-border"
+        />
+        Pin to top
       </label>
-      <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Saving…" : notice ? "Save notice" : "Add notice"}
+      <button
+        type="submit"
+        disabled={busy}
+        className={`${notice ? buttonClass : primaryButtonClass} sm:col-span-2`}
+      >
+        {busy ? "Saving…" : notice ? "Save notice" : "Publish notice"}
       </button>
     </form>
   );
@@ -108,7 +154,7 @@ export function AdminNoticeEditButton({ notice, onEdit }: { notice: dto.NoticeDt
       type="button"
       onClick={onEdit}
       aria-label={`Edit ${notice.title}`}
-      className="border-2 border-foreground bg-card px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide"
+      className="rounded-md bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       Edit
     </button>
@@ -120,7 +166,6 @@ export function AdminNoticesPage() {
   const { state: session } = useSession();
   const canWrite = canWriteNotices(session.kind === "ready" ? session.user : null);
   const [state, setState] = useState<AdminState>({ kind: "loading" });
-  const [selected, setSelected] = useState<dto.NoticeDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -153,7 +198,7 @@ export function AdminNoticesPage() {
     setActionError(null);
     try {
       await apiPost("/api/admin/notices", {
-        ...(selected?.id ? { id: selected.id } : {}),
+        ...(values.get("id") ? { id: field(values, "id") } : {}),
         title: field(values, "title"),
         body: field(values, "body"),
         category: field(values, "category"),
@@ -161,7 +206,6 @@ export function AdminNoticesPage() {
         publishAt: field(values, "publishAt"),
         expireAt: field(values, "expireAt"),
       });
-      setSelected(null);
       reload();
     } catch (error) {
       setActionError(noticesMessageFor(error, "Could not save the notice"));
@@ -170,13 +214,17 @@ export function AdminNoticesPage() {
     }
   }
 
+  const now = Date.now();
+
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-10</p>
-        <h1 className="section-title mt-2">Notice board</h1>
-        <p className="lead-text mt-3">Publish, pin, schedule and expire club notices.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-10</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Notice board</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Publish, pin, schedule and expire club announcements.
+        </p>
+      </div>
 
       {busy ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
@@ -189,47 +237,68 @@ export function AdminNoticesPage() {
 
       {state.kind === "ready" ? (
         <>
-          <AdminNoticeForm
-            key={selected?.id ?? "new"}
-            notice={selected}
-            canWrite={canWrite}
-            busy={busy}
-            onSubmit={(event) => void save(event)}
-          />
+          <section className="rounded-2xl border border-border bg-card p-4 card-lift sm:p-5">
+            <h2 className="font-heading text-2xl tracking-wide">New notice</h2>
+            <AdminNoticeForm canWrite={canWrite} busy={busy} onSubmit={(event) => void save(event)} />
+          </section>
 
-          <section className="space-y-3" aria-labelledby="admin-notices-title">
-            <h2 id="admin-notices-title" className="font-heading text-2xl tracking-wide">
+          <section className="space-y-4">
+            <h2 className="flex items-center gap-2 font-heading text-2xl tracking-wide">
+              <Bell aria-hidden className="h-5 w-5 text-primary" />
               All notices
             </h2>
             {state.notices.length === 0 ? (
-              <p className="border-2 border-border bg-muted p-6" role="status">No notices yet.</p>
+              <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                No notices yet. Publish the first one above.
+              </p>
             ) : (
-              <ul className="stagger-in space-y-3">
-                {state.notices.map((notice) => (
-                  <li key={notice.id} className="space-y-2 border-2 border-foreground bg-card p-4">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <div className="min-w-48 flex-1">
-                        <p className="font-semibold">{notice.title}</p>
-                        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                          {notice.category} · {notice.pinned ? "Pinned" : "Not pinned"}
-                        </p>
-                      </div>
-                      {canWrite ? (
-                        <AdminNoticeEditButton notice={notice} onEdit={() => setSelected(notice)} />
-                      ) : null}
-                    </div>
-                    <p className="whitespace-pre-line text-sm">{notice.body}</p>
-                    <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                      Publish {notice.publishAt?.replace("T", " ").slice(0, 16) ?? "—"} UTC · Expires{" "}
-                      {notice.expireAt?.replace("T", " ").slice(0, 16) ?? "never"} UTC
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[800px] text-left text-sm">
+                  <thead className="bg-muted text-xs uppercase tracking-wide">
+                    <tr>
+                      <th scope="col" className="px-3 py-2">Notice</th>
+                      <th scope="col" className="px-3 py-2">Category</th>
+                      <th scope="col" className="px-3 py-2">Status</th>
+                      <th scope="col" className="px-3 py-2">Schedule</th>
+                      <th scope="col" className="px-3 py-2">Edit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.notices.map((notice) => (
+                      <tr key={notice.id} className="border-t border-border align-top">
+                        <td className="max-w-[300px] px-3 py-2">
+                          <p className="font-medium">{notice.title}</p>
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{notice.body}</p>
+                          {notice.pinned ? <span className="pill mt-2">Pinned</span> : null}
+                        </td>
+                        <td className="px-3 py-2"><span className="pill">{notice.category}</span></td>
+                        <td className="px-3 py-2"><span className="pill">{noticeStatus(notice, now)}</span></td>
+                        <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums text-muted-foreground">
+                          <span className="block">From {local(notice.publishAt).replace("T", " ")}</span>
+                          {notice.expireAt ? <span className="block">To {local(notice.expireAt).replace("T", " ")}</span> : null}
+                        </td>
+                        <td className="min-w-[300px] px-3 py-2">
+                          <details>
+                            <summary className="cursor-pointer text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                              Edit notice
+                            </summary>
+                            <AdminNoticeForm
+                              notice={notice}
+                              canWrite={canWrite}
+                              busy={busy}
+                              onSubmit={(event) => void save(event)}
+                            />
+                          </details>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

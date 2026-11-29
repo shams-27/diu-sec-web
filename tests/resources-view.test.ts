@@ -156,4 +156,26 @@ describe("resources views", () => {
     expect(source).toContain("No resources have been added yet. Check back soon.");
   });
 
+  it("uses the reference A-11 resource form, table and link copy", () => {
+    const source = readFileSync("src/features/resources/AdminResourcesPage.tsx", "utf8");
+    for (const text of [
+      "Curate CP sheets, roadmaps, GitHub repos and interview guides for members.",
+      "Add a resource",
+      "Published resources",
+      ">Resource</th>",
+      ">Type</th>",
+      ">Tags</th>",
+      ">Edit</th>",
+      "Open link",
+      "No resources yet. Add the first one above.",
+      "Edit resource",
+      "Save resource",
+    ]) {
+      expect(source).toContain(text);
+    }
+
+    const form = renderToStaticMarkup(createElement(AdminResourceForm, { resource }));
+    expect(form).toContain("Tags (one per line)");
+    expect(form).toContain("Save resource");
+  });
 });

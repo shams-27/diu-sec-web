@@ -21,6 +21,8 @@ const ROLE_OPTIONS: NonNullable<dto.AccessUserDto["role"]>[] = [
   "PUBLICATION_EDITOR",
 ];
 
+const selectClass =
+  "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
   "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
 
@@ -70,8 +72,8 @@ export function AccessList({
 }) {
   if (users.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No users found
+      <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        No admin users yet. Seed a super admin to get started.
       </p>
     );
   }
@@ -82,52 +84,51 @@ export function AccessList({
   }
 
   return (
-    <div role="region" aria-label="Access users table, scroll horizontally" tabIndex={0} className="overflow-x-auto border-2 border-foreground bg-card">
-      <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-        <thead className="bg-muted font-mono text-xs uppercase tracking-wide">
+    <div className="overflow-x-auto rounded-xl border border-border">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="bg-muted text-xs uppercase tracking-wide">
           <tr>
-            <th scope="col" className="border-b-2 border-foreground p-3">Email</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Name</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Role</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Wing</th>
-            {canWrite ? <th scope="col" className="border-b-2 border-foreground p-3">Actions</th> : null}
+            <th scope="col" className="px-3 py-2">User</th>
+            <th scope="col" className="px-3 py-2">Role &amp; wing</th>
           </tr>
         </thead>
         <tbody>
           {users.map((user) => (
-            <tr key={user.id} className="border-b-2 border-border last:border-b-0">
-              <th scope="row" className="p-3 font-semibold">{user.email}</th>
-              <td className="p-3">{user.name ?? "—"}</td>
-              <td className="p-3 font-mono">{user.role ?? "No role"}</td>
-              <td className="p-3">{user.wingName ?? "—"}</td>
-              {canWrite ? (
-                <td className="p-3">
-                  <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label={`Edit access for ${user.email}`}>
+            <tr key={user.id} className="border-t border-border">
+              <td className="px-3 py-2">
+                <span className="font-medium">{user.name ?? user.email}</span>
+                <span className="block text-xs text-muted-foreground">{user.email}</span>
+              </td>
+              <td className="px-3 py-2">
+                {canWrite ? (
+                  <form onSubmit={submit} className="flex flex-wrap items-center gap-2" aria-label={`Role for ${user.email}`}>
                     <input type="hidden" name="userId" value={user.id} />
-                    <label className="block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Role
-                      <select name="role" defaultValue={user.role ?? ""} className="mt-1 block border-2 border-foreground bg-background px-2 py-1 text-sm">
-                        <option value="">No role</option>
-                        {ROLE_OPTIONS.map((role) => (
-                          <option key={role} value={role}>{role}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Wing
-                      <select name="wingId" defaultValue={user.wingId ?? ""} className="mt-1 block border-2 border-foreground bg-background px-2 py-1 text-sm">
-                        <option value="">Keep current wing (cleared with No role)</option>
-                        {wings.map((wing) => (
-                          <option key={wing.id} value={wing.id}>{wing.name}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button type="submit" disabled={busy} className={buttonClass}>
+                    <label className="sr-only" htmlFor={`role-${user.id}`}>Role for {user.email}</label>
+                    <select id={`role-${user.id}`} name="role" defaultValue={user.role ?? ""} disabled={busy} className={selectClass}>
+                      <option value="">No role (no admin access)</option>
+                      {ROLE_OPTIONS.map((role) => (
+                        <option key={role} value={role}>{role.replaceAll("_", " ")}</option>
+                      ))}
+                    </select>
+                    <label className="sr-only" htmlFor={`wing-${user.id}`}>Wing for {user.email}</label>
+                    <select id={`wing-${user.id}`} name="wingId" defaultValue={user.wingId ?? ""} disabled={busy} className={selectClass}>
+                      <option value="">No wing</option>
+                      {wings.map((wing) => (
+                        <option key={wing.id} value={wing.id}>{wing.name}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="rounded-md bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                       Save
                     </button>
                   </form>
-                </td>
-              ) : null}
+                ) : (
+                  <span className="font-mono text-xs">{user.role ?? "No role (no admin access)"}</span>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -183,12 +184,13 @@ export function AdminAccessPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-12</p>
-        <h1 className="section-title mt-2">Access management</h1>
-        <p className="lead-text mt-3">Assign or remove admin roles and wing scoping.</p>
-      </header>
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-heading text-4xl tracking-wide">Access &amp; roles</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Assign club roles and wings. Every change is written to the immutable audit log.
+        </p>
+      </div>
 
       {session.kind !== "ready" ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Checking permissions…</p>
@@ -231,6 +233,6 @@ export function AdminAccessPage() {
           ) : null}
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

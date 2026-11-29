@@ -1,4 +1,5 @@
 import { RESOURCE_TYPES } from "@diu-sec/contracts";
+import { Link2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiGet, apiPost } from "../../shared/api/client";
 import { useSession } from "../../shared/auth/use-session";
@@ -10,10 +11,12 @@ type AdminState =
   | { kind: "ready"; resources: dto.ResourceDto[] }
   | { kind: "error"; message: string };
 
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
-  "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const primaryButtonClass =
+  "w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Presentation only: A-11 permissions are re-checked by the API on every read and write. */
 export function canWriteResources(user: SessionUser | null): boolean {
@@ -54,34 +57,68 @@ export function AdminResourceForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5" aria-label="Resource editor">
-      <h2 className="font-heading text-2xl tracking-wide">{resource ? "Edit resource" : "Add resource"}</h2>
+    <form
+      onSubmit={onSubmit}
+      className={resource ? "mt-3 grid gap-2 sm:grid-cols-2" : "mt-4 grid gap-3 sm:grid-cols-2"}
+      aria-label={`${resource ? "Edit" : "Add"} resource`}
+    >
       <input type="hidden" name="id" value={resource?.id ?? ""} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          Type
-          <select name="type" defaultValue={resource?.type ?? "CP_SHEET"} className={fieldClass}>
-            {RESOURCE_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={labelClass}>
-          Title
-          <input name="title" required minLength={3} maxLength={150} defaultValue={resource?.title ?? ""} className={fieldClass} />
-        </label>
-      </div>
-      <label className={labelClass}>
+      <label className="text-xs font-medium">
+        Type
+        <select
+          name="type"
+          defaultValue={resource?.type ?? "CP_SHEET"}
+          disabled={busy}
+          className={inputClass}
+        >
+          {RESOURCE_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-xs font-medium">
+        Title
+        <input
+          name="title"
+          required
+          minLength={3}
+          maxLength={150}
+          defaultValue={resource?.title ?? ""}
+          disabled={busy}
+          className={inputClass}
+        />
+      </label>
+      <label className="text-xs font-medium sm:col-span-2">
         URL
-        <input name="url" type="url" required defaultValue={resource?.url ?? ""} className={fieldClass} />
+        <input
+          name="url"
+          type="url"
+          required
+          placeholder="https://..."
+          defaultValue={resource?.url ?? ""}
+          disabled={busy}
+          className={inputClass}
+        />
       </label>
-      <label className={labelClass}>
+      <label className="text-xs font-medium sm:col-span-2">
         Tags (one per line)
-        <textarea name="tags" required rows={4} defaultValue={resource?.tags.join("\n") ?? ""} className={fieldClass} />
+        <textarea
+          name="tags"
+          required
+          rows={3}
+          placeholder={"cp\nbeginner"}
+          defaultValue={resource?.tags.join("\n") ?? ""}
+          disabled={busy}
+          className={inputClass}
+        />
       </label>
-      <button type="submit" disabled={busy} className={buttonClass}>
+      <button
+        type="submit"
+        disabled={busy}
+        className={`${resource ? buttonClass : primaryButtonClass} sm:col-span-2`}
+      >
         {busy ? "Saving…" : resource ? "Save resource" : "Add resource"}
       </button>
     </form>
@@ -94,7 +131,7 @@ export function AdminResourceEditButton({ resource, onEdit }: { resource: dto.Re
       type="button"
       onClick={onEdit}
       aria-label={`Edit ${resource.title}`}
-      className="border-2 border-foreground bg-card px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide"
+      className="rounded-md bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       Edit
     </button>
@@ -106,7 +143,6 @@ export function AdminResourcesPage() {
   const { state: session } = useSession();
   const canWrite = canWriteResources(session.kind === "ready" ? session.user : null);
   const [state, setState] = useState<AdminState>({ kind: "loading" });
-  const [selected, setSelected] = useState<dto.ResourceDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -146,7 +182,6 @@ export function AdminResourcesPage() {
         url: field(values, "url"),
         tags: resourceTagsFrom(field(values, "tags")),
       });
-      setSelected(null);
       reload();
     } catch (error) {
       setActionError(resourcesMessageFor(error, "Could not save the resource"));
@@ -156,12 +191,14 @@ export function AdminResourcesPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-11</p>
-        <h1 className="section-title mt-2">Resources</h1>
-        <p className="lead-text mt-3">Curate CP sheets, roadmaps, repositories and interview guides.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-11</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Resources</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Curate CP sheets, roadmaps, GitHub repos and interview guides for members.
+        </p>
+      </div>
 
       {busy ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
@@ -174,45 +211,73 @@ export function AdminResourcesPage() {
 
       {state.kind === "ready" ? (
         <>
-          <AdminResourceForm
-            key={selected?.id ?? "new"}
-            resource={selected}
-            canWrite={canWrite}
-            busy={busy}
-            onSubmit={(event) => void save(event)}
-          />
+          <section className="rounded-2xl border border-border bg-card p-4 card-lift sm:p-5">
+            <h2 className="font-heading text-2xl tracking-wide">Add a resource</h2>
+            <AdminResourceForm canWrite={canWrite} busy={busy} onSubmit={(event) => void save(event)} />
+          </section>
 
-          <section className="space-y-3" aria-labelledby="admin-resources-title">
-            <h2 id="admin-resources-title" className="font-heading text-2xl tracking-wide">
-              All resources
+          <section className="space-y-4">
+            <h2 className="flex items-center gap-2 font-heading text-2xl tracking-wide">
+              <Link2 aria-hidden className="h-5 w-5 text-primary" />
+              Published resources
             </h2>
             {state.resources.length === 0 ? (
-              <p className="border-2 border-border bg-muted p-6" role="status">No resources yet.</p>
+              <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                No resources yet. Add the first one above.
+              </p>
             ) : (
-              <ul className="stagger-in space-y-3">
-                {state.resources.map((resource) => (
-                  <li key={resource.id} className="space-y-2 border-2 border-foreground bg-card p-4">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <div className="min-w-48 flex-1">
-                        <p className="font-semibold">{resource.title}</p>
-                        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                          {resource.type} · {resource.tags.join(", ")}
-                        </p>
-                      </div>
-                      {canWrite ? (
-                        <AdminResourceEditButton resource={resource} onEdit={() => setSelected(resource)} />
-                      ) : null}
-                    </div>
-                    <a href={resource.url} target="_blank" rel="noreferrer" className="link-underline text-primary">
-                      Open resource
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-muted text-xs uppercase tracking-wide">
+                    <tr>
+                      <th scope="col" className="px-3 py-2">Resource</th>
+                      <th scope="col" className="px-3 py-2">Type</th>
+                      <th scope="col" className="px-3 py-2">Tags</th>
+                      <th scope="col" className="px-3 py-2">Edit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.resources.map((resource) => (
+                      <tr key={resource.id} className="border-t border-border align-top">
+                        <td className="max-w-[300px] px-3 py-2">
+                          <p className="font-medium">{resource.title}</p>
+                          <a
+                            href={resource.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-block break-all text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            Open link
+                          </a>
+                        </td>
+                        <td className="px-3 py-2"><span className="pill">{resource.type}</span></td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-1">
+                            {resource.tags.map((tag) => <span key={tag} className="pill">{tag}</span>)}
+                          </div>
+                        </td>
+                        <td className="min-w-[300px] px-3 py-2">
+                          <details>
+                            <summary className="cursor-pointer text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                              Edit resource
+                            </summary>
+                            <AdminResourceForm
+                              resource={resource}
+                              canWrite={canWrite}
+                              busy={busy}
+                              onSubmit={(event) => void save(event)}
+                            />
+                          </details>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

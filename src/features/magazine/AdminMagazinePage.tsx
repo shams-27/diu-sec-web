@@ -1,3 +1,4 @@
+import { BookOpen } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiGet, apiPost } from "../../shared/api/client";
 import { useSession } from "../../shared/auth/use-session";
@@ -9,10 +10,14 @@ type AdminState =
   | { kind: "ready"; data: dto.MagazineAdminDto }
   | { kind: "error"; message: string };
 
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
-  "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const primaryButtonClass =
+  "w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const local = (date: string | null) => (date ? date.slice(0, 16) : "");
+const shortDate = (date: string) => new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC" });
 
 /** Presentation only: A-07 permissions are re-checked by the API on every write. */
 export function canWriteMagazine(user: SessionUser | null): boolean {
@@ -53,55 +58,63 @@ export function AdminMagazineIssueForm({
     );
   }
 
-  return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5" aria-label="Magazine issue editor">
-      <h2 className="font-heading text-2xl tracking-wide">{issue ? "Edit issue" : "Add issue"}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          Number
-          <input
-            name="number"
-            type="number"
-            required
-            min={1}
-            max={999}
-            defaultValue={issue?.number ?? ""}
-            className={fieldClass}
-          />
+  if (issue) {
+    return (
+      <form onSubmit={onSubmit} className="mt-4 grid gap-3 sm:grid-cols-2" aria-label={`Edit issue ${issue.number}`}>
+        <input type="hidden" name="id" value={issue.id} />
+        <input type="hidden" name="pdfUrl" value={issue.pdfUrl ?? ""} />
+        {issue.coverUrl ? <input type="hidden" name="coverUrl" value={issue.coverUrl} /> : null}
+        <input name="pdf" type="file" accept="application/pdf" className="sr-only" tabIndex={-1} />
+        <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} />
+        <label className="text-xs font-medium">
+          Issue number
+          <input name="number" type="number" min={1} max={999} defaultValue={issue.number} required disabled={busy} className={inputClass} />
         </label>
-        <label className={labelClass}>
+        <label className="text-xs font-medium">
+          Title
+          <input name="title" defaultValue={issue.title} required disabled={busy} className={inputClass} />
+        </label>
+        <label className="text-xs font-medium sm:col-span-2">
           Published at (UTC)
-          <input
-            name="publishedAt"
-            type="datetime-local"
-            defaultValue={issue?.publishedAt?.slice(0, 16) ?? ""}
-            className={fieldClass}
-          />
+          <input name="publishedAt" type="datetime-local" defaultValue={local(issue.publishedAt)} disabled={busy} className={inputClass} />
         </label>
-      </div>
-      <label className={labelClass}>
+        <label className="flex items-center gap-2 text-xs font-medium">
+          <input name="featured" type="checkbox" defaultChecked={issue.featured} disabled={busy} className="h-4 w-4 rounded border-border" />
+          Feature this issue
+        </label>
+        <p className="text-xs text-muted-foreground sm:col-span-2">The current PDF and cover are kept when you save.</p>
+        <button type="submit" disabled={busy} className={`${buttonClass} sm:col-span-2`}>Save issue</button>
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="New magazine issue">
+      <label className="text-xs font-medium">
+        Issue number
+        <input name="number" type="number" min={1} max={999} required disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
         Title
-        <input name="title" required minLength={2} maxLength={150} defaultValue={issue?.title ?? ""} className={fieldClass} />
+        <input name="title" required minLength={2} maxLength={150} disabled={busy} className={inputClass} />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          PDF
-          <input name="pdf" type="file" accept="application/pdf" required={!issue} className="mt-2 w-full text-sm" />
-        </label>
-        <label className={labelClass}>
-          Cover image
-          <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 w-full text-sm" />
-        </label>
-      </div>
-      <input name="pdfUrl" type="hidden" defaultValue={issue?.pdfUrl ?? ""} />
-      <input name="coverUrl" type="hidden" defaultValue={issue?.coverUrl ?? ""} />
-      <label className="flex items-center gap-3 font-mono text-xs font-semibold uppercase tracking-wide">
-        <input name="featured" type="checkbox" defaultChecked={issue?.featured ?? false} className="h-4 w-4" />
-        Featured issue
+      <label className="text-xs font-medium sm:col-span-2">
+        Issue PDF
+        <input name="pdf" type="file" accept="application/pdf" required disabled={busy} className={inputClass} />
       </label>
-      <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Saving…" : issue ? "Save issue" : "Add issue"}
-      </button>
+      <label className="text-xs font-medium">
+        Cover image (optional)
+        <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Published at (UTC, optional)
+        <input name="publishedAt" type="datetime-local" disabled={busy} className={inputClass} />
+      </label>
+      <label className="flex items-center gap-2 text-xs font-medium">
+        <input name="featured" type="checkbox" disabled={busy} className="h-4 w-4 rounded border-border" />
+        Feature this issue
+      </label>
+      <button type="submit" disabled={busy} className={`${primaryButtonClass} sm:col-span-2`}>Create issue</button>
     </form>
   );
 }
@@ -141,44 +154,45 @@ export function AdminArticleModerationForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5" aria-label={`Moderate ${article.title}`}>
-      <div>
-        <h3 className="font-heading text-xl tracking-wide">{article.title}</h3>
-        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-          {article.authorName ?? "Unknown author"}
-        </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          Decision
-          <select name="decision" defaultValue="APPROVE" className={fieldClass}>
-            <option value="APPROVE">Approve</option>
-            <option value="REJECT">Reject</option>
-          </select>
-        </label>
-        <label className={labelClass}>
-          Issue (required to approve)
-          <select name="issueId" defaultValue={article.issueId ?? issues[0]?.id ?? ""} className={fieldClass}>
-            <option value="">Choose an issue</option>
-            {issues.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                Issue {entry.number} — {entry.title}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label className={labelClass}>
-        Title
-        <input name="title" defaultValue={article.title} maxLength={150} className={fieldClass} />
+    <form
+      onSubmit={(event) => {
+        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        const values = new FormData(event.currentTarget);
+        if (submitter?.value) values.set("decision", submitter.value);
+        onSubmit?.(event);
+      }}
+      className="min-w-[220px] space-y-2"
+      aria-label={`Moderate ${article.title}`}
+    >
+      <input type="hidden" name="id" value={article.id} />
+      <label className="block text-xs font-medium">
+        Assign to issue
+        <select name="issueId" defaultValue={article.issueId ?? ""} required disabled={busy} className={inputClass}>
+          <option value="">No issue</option>
+          {issues.map((issue) => (
+            <option key={issue.id} value={issue.id}>Issue {issue.number} · {issue.title}</option>
+          ))}
+        </select>
       </label>
-      <label className={labelClass}>
-        Body
-        <textarea name="body" defaultValue={article.body} rows={4} maxLength={10000} className={fieldClass} />
-      </label>
-      <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Saving…" : "Moderate article"}
-      </button>
+      <details>
+        <summary className="cursor-pointer text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Edit before deciding
+        </summary>
+        <div className="mt-2 space-y-2">
+          <label className="block text-xs font-medium">
+            Title
+            <input name="title" defaultValue={article.title} disabled={busy} className={inputClass} />
+          </label>
+          <label className="block text-xs font-medium">
+            Body
+            <textarea name="body" defaultValue={article.body} rows={3} disabled={busy} className={inputClass} />
+          </label>
+        </div>
+      </details>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" name="decision" value="APPROVE" disabled={busy} className={primaryButtonClass}>Approve</button>
+        <button type="submit" name="decision" value="REJECT" disabled={busy} className={buttonClass}>Reject</button>
+      </div>
     </form>
   );
 }
@@ -188,7 +202,6 @@ export function AdminMagazinePage() {
   const { state: session } = useSession();
   const canWrite = canWriteMagazine(session.kind === "ready" ? session.user : null);
   const [state, setState] = useState<AdminState>({ kind: "loading" });
-  const [selected, setSelected] = useState<dto.MagazineIssueDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -223,7 +236,7 @@ export function AdminMagazinePage() {
     setActionError(null);
     try {
       const body: Record<string, unknown> = {
-        ...(selected?.id ? { id: selected.id } : {}),
+        ...(values.get("id") ? { id: String(values.get("id")) } : {}),
         number: Number(values.get("number")),
         title: String(values.get("title") ?? ""),
         featured: values.has("featured"),
@@ -234,7 +247,6 @@ export function AdminMagazinePage() {
       if (pdf instanceof File && pdf.size > 0) body.pdf = await fileToDataUrl(pdf);
       if (cover instanceof File && cover.size > 0) body.cover = await fileToDataUrl(cover);
       await apiPost("/api/admin/magazine", body);
-      setSelected(null);
       reload();
     } catch (error) {
       setActionError(magazineMessageFor(error, "Could not save the issue"));
@@ -246,7 +258,9 @@ export function AdminMagazinePage() {
   async function moderate(event: FormEvent<HTMLFormElement>, article: dto.MagazineArticleDto) {
     event.preventDefault();
     if (!canWrite || busy) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const values = new FormData(event.currentTarget);
+    if (submitter?.value) values.set("decision", submitter.value);
     setBusy(true);
     setActionError(null);
     try {
@@ -266,12 +280,14 @@ export function AdminMagazinePage() {
   const articles = state.kind === "ready" ? state.data.articles : [];
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-07</p>
-        <h1 className="section-title mt-2">Magazine</h1>
-        <p className="lead-text mt-3">Publish issues and moderate submitted articles.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-07</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Magazine CMS</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Publish issue PDFs and review student articles before they go live.
+        </p>
+      </div>
 
       {busy ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
@@ -286,73 +302,107 @@ export function AdminMagazinePage() {
 
       {state.kind === "ready" ? (
         <>
-          <AdminMagazineIssueForm
-            key={selected?.id ?? "new"}
-            issue={selected}
-            canWrite={canWrite}
-            busy={busy}
-            onSubmit={(event) => void saveIssue(event)}
-          />
+          <section className="rounded-2xl border border-border bg-card p-4 card-lift sm:p-5">
+            <h2 className="font-heading text-2xl tracking-wide">New issue</h2>
+            <AdminMagazineIssueForm canWrite={canWrite} busy={busy} onSubmit={(event) => void saveIssue(event)} />
+          </section>
 
-          <section className="space-y-3" aria-labelledby="admin-magazine-issues-title">
-            <h2 id="admin-magazine-issues-title" className="font-heading text-2xl tracking-wide">
+          <section className="space-y-4">
+            <h2 className="flex items-center gap-2 font-heading text-2xl tracking-wide">
+              <BookOpen aria-hidden className="h-5 w-5 text-primary" />
               Issues
             </h2>
             {issues.length === 0 ? (
-              <p className="border-2 border-border bg-muted p-6" role="status">No issues yet.</p>
+              <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                No magazine issues yet. Add the first one above.
+              </p>
             ) : (
-              <ul className="stagger-in space-y-3">
-                {issues.map((entry) => (
-                  <li key={entry.id} className="flex flex-wrap items-center gap-4 border-2 border-foreground bg-card p-4">
-                    <div className="min-w-48 flex-1">
-                      <p className="font-semibold">
-                        Issue {entry.number} — {entry.title}
-                      </p>
-                      <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                        {entry.articleCount} articles · {entry.publishedAt ? "Published" : "Draft"}
-                        {entry.featured ? " · Featured" : ""}
-                      </p>
+              <div className="grid gap-4 md:grid-cols-2">
+                {issues.map((issue) => (
+                  <article key={issue.id} className="rounded-2xl border border-border bg-card p-4 card-lift sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-heading text-2xl tracking-wide">Issue {issue.number}</h3>
+                        <p className="break-words text-sm text-muted-foreground">{issue.title}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {issue.publishedAt ? <span className="pill">Published</span> : <span className="pill">Draft</span>}
+                        {issue.featured ? <span className="pill">Featured</span> : null}
+                      </div>
                     </div>
-                    {canWrite ? (
-                      <button
-                        type="button"
-                        onClick={() => setSelected(entry)}
-                        className="border-2 border-foreground bg-card px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide"
-                      >
-                        Edit
-                      </button>
-                    ) : (
-                      <span className="font-mono text-xs text-muted-foreground">Read only</span>
-                    )}
-                  </li>
+                    <p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                      <a href={issue.pdfUrl ?? "#"} target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        Download PDF
+                      </a>
+                      <span>{issue.articleCount} articles</span>
+                      {issue.publishedAt ? (
+                        <span className="tabular-nums">{shortDate(issue.publishedAt)}</span>
+                      ) : null}
+                    </p>
+                    <details className="mt-4">
+                      <summary className="cursor-pointer text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        Edit issue
+                      </summary>
+                      <AdminMagazineIssueForm
+                        issue={issue}
+                        canWrite={canWrite}
+                        busy={busy}
+                        onSubmit={(event) => void saveIssue(event)}
+                      />
+                    </details>
+                  </article>
                 ))}
-              </ul>
+              </div>
             )}
           </section>
 
-          <section className="space-y-3" aria-labelledby="admin-magazine-articles-title">
-            <h2 id="admin-magazine-articles-title" className="font-heading text-2xl tracking-wide">
-              Submitted articles
-            </h2>
+          <section className="space-y-4">
+            <h2 className="font-heading text-2xl tracking-wide">Articles awaiting review</h2>
             {articles.length === 0 ? (
-              <p className="border-2 border-border bg-muted p-6" role="status">No articles are waiting for moderation.</p>
+              <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                No submitted articles right now.
+              </p>
             ) : (
-              <div className="space-y-4">
-                {articles.map((article) => (
-                  <AdminArticleModerationForm
-                    key={article.id}
-                    article={article}
-                    issues={issues}
-                    canWrite={canWrite}
-                    busy={busy}
-                    onSubmit={(event) => void moderate(event, article)}
-                  />
-                ))}
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-muted text-xs uppercase tracking-wide">
+                    <tr>
+                      <th scope="col" className="px-3 py-2">Article</th>
+                      <th scope="col" className="px-3 py-2">Author</th>
+                      <th scope="col" className="px-3 py-2">Submitted</th>
+                      <th scope="col" className="px-3 py-2">Decision</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {articles.map((article) => (
+                      <tr key={article.id} className="border-t border-border align-top">
+                        <td className="max-w-[320px] px-3 py-2">
+                          <span className="pill">Submitted</span>
+                          <p className="mt-2 font-medium">{article.title}</p>
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{article.body}</p>
+                        </td>
+                        <td className="px-3 py-2">{article.authorName}</td>
+                        <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">
+                          {shortDate(article.createdAt)}
+                        </td>
+                        <td className="px-3 py-2">
+                          <AdminArticleModerationForm
+                            article={article}
+                            issues={issues}
+                            canWrite={canWrite}
+                            busy={busy}
+                            onSubmit={(event) => void moderate(event, article)}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

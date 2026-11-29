@@ -291,8 +291,8 @@ describe("certificate views", () => {
       createElement(AdminCertificatesView, { certificates: [certificate, eventless], user: wingLead }),
     );
     expect(html).toContain(`href="/verify/${CERT_ID}"`);
-    expect(html).toContain('aria-label="Revoke certificate for Ada Lovelace"');
-    expect(html.split("Revoke certificate for").length - 1).toBe(1);
+    expect(html).toContain(`aria-label="Reason for revoking ${CERT_ID}"`);
+    expect(html.split("Reason for revoking").length - 1).toBe(1);
     expect(html).toContain('name="reason"');
   });
 
@@ -303,8 +303,40 @@ describe("certificate views", () => {
       createElement(AdminCertificatesErrorView, { message: "Forbidden", onRetry: vi.fn() }),
     );
     expect(loading).toContain('aria-busy="true"');
-    expect(empty).toContain("No certificates have been issued yet.");
+    expect(empty).toContain("No certificates in your scope yet. Issue the first one above.");
     expect(error).toContain("Forbidden");
     expect(error).toContain("Retry");
+  });
+
+  it("uses the reference A-06 heading, issuance form and certificate table", () => {
+    const adminSource = readFileSync("src/features/certificates/AdminCertificatesPage.tsx", "utf8");
+    for (const text of [
+      "Certification engine",
+      "Issue unique, verifiable certificates in bulk and revoke them instantly.",
+      "One recipient per line:",
+      ">Certificate</th>",
+      ">Issued</th>",
+      "PDF ↗",
+      'aria-label={`Reason for revoking ${certificate.certId}`}',
+      "No certificates in your scope yet. Issue the first one above.",
+    ]) {
+      expect(adminSource).toContain(text);
+    }
+
+    const form = renderToStaticMarkup(createElement(AdminIssueForm, { events: [event], user: secretary }));
+    expect(form).toContain(">Type<select");
+    expect(form).toContain(">Participant</option>");
+    expect(form).toContain(">Event<select");
+    expect(form).toContain(">Recipients<textarea");
+
+    const html = renderToStaticMarkup(
+      createElement(AdminCertificatesView, { certificates: [certificate], user: secretary }),
+    );
+    for (const column of ["Certificate", "Recipient", "Type", "Event", "Issued", "Status", "Actions"]) {
+      expect(html).toContain(`>${column}</th>`);
+    }
+    expect(html).toContain(">20/11/2026</td>");
+    expect(html).toContain("PDF ↗");
+    expect(html).toContain(`aria-label="Reason for revoking ${CERT_ID}"`);
   });
 });

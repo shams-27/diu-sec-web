@@ -161,4 +161,32 @@ describe("partners views", () => {
     expect(source).toContain("lg:grid-cols-3");
   });
 
+  it("uses the reference A-11 sponsor form, table and current-logo note", () => {
+    const source = readFileSync("src/features/partners/AdminSponsorsPage.tsx", "utf8");
+    for (const text of [
+      "Partners &amp; sponsors",
+      "Manage industry partners, sponsors and faculty advisors from the Dept. of SWE.",
+      "Add an entry",
+      "Partners, sponsors &amp; advisors",
+      ">Name</th>",
+      ">Kind</th>",
+      ">Tier</th>",
+      ">Website</th>",
+      ">Order</th>",
+      ">Edit</th>",
+      "Open link",
+      "No entries yet. Add the first one above.",
+      "The current logo is kept unless you choose a new file.",
+      "Edit entry",
+      "Save entry",
+    ]) {
+      expect(source).toContain(text);
+    }
+
+    const form = renderToStaticMarkup(createElement(AdminSponsorForm, { sponsor: partner }));
+    expect(form).toContain("Logo (optional)");
+    expect(form).toContain("Website URL (optional)");
+    expect(form).toContain("Bio (optional)");
+    expect(form).toContain("The current logo is kept unless you choose a new file.");
+  });
 });

@@ -16,10 +16,16 @@ type LoadState =
   | { kind: "ready"; rows: dto.AuditLogDto[] }
   | { kind: "error"; message: string };
 
+/** The API DTO has no relation field, but older payloads may include one. */
+type AuditRow = dto.AuditLogDto & { actor?: { email?: string | null } | null };
+
 const EMPTY_FILTERS: AuditFilters = { action: "", entity: "", email: "", from: "", to: "" };
 const ACTIONS = ["CREATE", "UPDATE", "DELETE", "APPROVE", "REJECT", "REVOKE", "REISSUE", "PUBLISH", "LOGIN", "EXPORT"] as const;
-const fieldClass = "mt-1 w-full border-2 border-foreground bg-background px-3 py-2 text-sm";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const labelClass = "flex flex-col gap-1 text-xs font-medium";
+const primaryButtonClass =
+  "w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2 lg:col-span-5";
 const buttonClass =
   "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary";
 
@@ -43,37 +49,35 @@ export function auditUrl(filters: AuditFilters): string {
   return `/api/admin/audit${query ? `?${query}` : ""}`;
 }
 
-export function AuditList({ rows }: { rows: dto.AuditLogDto[] }) {
+export function AuditList({ rows }: { rows: readonly AuditRow[] }) {
   if (rows.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No audit entries
+      <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        No audit entries match these filters.
       </p>
     );
   }
 
   return (
-    <div role="region" aria-label="Audit log table, scroll horizontally" tabIndex={0} className="overflow-x-auto border-2 border-foreground bg-card">
-      <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-        <thead className="bg-muted font-mono text-xs uppercase tracking-wide">
+    <div className="overflow-x-auto rounded-xl border border-border">
+      <table className="w-full min-w-[720px] text-left text-sm">
+        <thead className="bg-muted text-xs uppercase tracking-wide">
           <tr>
-            <th scope="col" className="border-b-2 border-foreground p-3">Created (UTC)</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Actor</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Action</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Entity</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Entity ID</th>
+            <th scope="col" className="px-3 py-2">When</th>
+            <th scope="col" className="px-3 py-2">Actor</th>
+            <th scope="col" className="px-3 py-2">Action</th>
+            <th scope="col" className="px-3 py-2">Entity</th>
+            <th scope="col" className="px-3 py-2">ID</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-b-2 border-border last:border-b-0">
-              <td className="p-3 font-mono">
-                <time dateTime={row.createdAt}>{row.createdAt}</time>
-              </td>
-              <td className="p-3">{row.actorEmail ?? "System"}</td>
-              <td className="p-3 font-mono">{row.action}</td>
-              <td className="p-3">{row.entity}</td>
-              <td className="p-3 font-mono">{row.entityId ?? "—"}</td>
+          {rows.map((log) => (
+            <tr key={log.id} className="border-t border-border">
+              <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{log.createdAt}</td>
+              <td className="px-3 py-2">{log.actor?.email ?? log.actorEmail ?? "System"}</td>
+              <td className="px-3 py-2">{log.action}</td>
+              <td className="px-3 py-2">{log.entity}</td>
+              <td className="px-3 py-2 font-mono text-xs">{log.entityId ?? "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -122,12 +126,13 @@ export function AdminAuditPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-12</p>
-        <h1 className="section-title mt-2">Audit log</h1>
-        <p className="lead-text mt-3">Read-only history of every audited admin action.</p>
-      </header>
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-heading text-4xl tracking-wide">Audit log</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Read-only activity history. Entries cannot be edited or deleted.
+        </p>
+      </div>
 
       {session.kind !== "ready" ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Checking permissions…</p>
@@ -140,35 +145,31 @@ export function AdminAuditPage() {
 
       {allowed ? (
         <>
-          <form onSubmit={applyFilters} className="grid gap-4 border-2 border-foreground bg-card p-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Audit filters">
+          <form onSubmit={applyFilters} className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
             <label className={labelClass}>
               Action
-              <select name="action" defaultValue={filters.action} className={fieldClass}>
-                <option value="">All actions</option>
-                {ACTIONS.map((action) => (
-                  <option key={action} value={action}>{action}</option>
-                ))}
+              <select name="action" defaultValue={filters.action} className={inputClass}>
+                <option value="">All</option>
+                {ACTIONS.map((action) => <option key={action} value={action}>{action}</option>)}
               </select>
             </label>
             <label className={labelClass}>
               Entity
-              <input name="entity" defaultValue={filters.entity} placeholder="User, Event…" className={fieldClass} />
+              <input name="entity" defaultValue={filters.entity} className={inputClass} placeholder="User" />
             </label>
             <label className={labelClass}>
               Actor email
-              <input name="email" type="email" defaultValue={filters.email} className={fieldClass} />
+              <input name="email" type="email" defaultValue={filters.email} className={inputClass} placeholder="who@diu.edu.bd" />
             </label>
             <label className={labelClass}>
-              From (UTC)
-              <input name="from" type="date" defaultValue={filters.from} className={fieldClass} />
+              From
+              <input name="from" type="date" defaultValue={filters.from} className={inputClass} />
             </label>
             <label className={labelClass}>
-              To (UTC)
-              <input name="to" type="date" defaultValue={filters.to} className={fieldClass} />
+              To
+              <input name="to" type="date" defaultValue={filters.to} className={inputClass} />
             </label>
-            <div className="flex items-end">
-              <button type="submit" className={buttonClass}>Apply filters</button>
-            </div>
+            <button type="submit" className={primaryButtonClass}>Apply filters</button>
           </form>
 
           {state.kind === "loading" ? (
@@ -190,6 +191,6 @@ export function AdminAuditPage() {
           {state.kind === "ready" ? <AuditList rows={state.rows} /> : null}
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

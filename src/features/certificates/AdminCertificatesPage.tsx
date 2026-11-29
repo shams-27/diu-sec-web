@@ -17,8 +17,8 @@ export interface CertificateIssuePayload {
 }
 
 const CERT_TYPES: readonly dto.CertificateAdminDto["type"][] = ["PARTICIPANT", "WINNER", "EXECUTIVE", "COURSE"];
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
   "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
 
@@ -86,42 +86,53 @@ export function AdminIssueForm({
   const visibleEvents = user.role === "WING_LEAD" ? events.filter((event) => event.wingId === user.wingId) : events;
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5" aria-label="Certificate issuance">
+    <section className="rounded-2xl border border-border bg-card p-5">
       <h2 className="font-heading text-2xl tracking-wide">Issue certificates</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          Event
-          <select name="eventId" disabled={busy} className={fieldClass}>
-            <option value="">{user.role === "WING_LEAD" ? "Choose your event" : "No event"}</option>
-            {visibleEvents.map((event) => (
-              <option key={event.id} value={event.id}>
-                {event.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={labelClass}>
-          Certificate type
-          <select name="type" disabled={busy} defaultValue="PARTICIPANT" className={fieldClass}>
+      <p className="mt-1 text-sm text-muted-foreground">
+        One recipient per line: <code className="font-mono">Name, email</code>. Each certificate gets its own PDF and verification URL.
+      </p>
+      <form onSubmit={onSubmit} className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="Certificate issuance">
+        <label className="text-xs font-medium">Type
+          <select name="type" defaultValue="PARTICIPANT" disabled={busy} className={inputClass}>
             {CERT_TYPES.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {type.charAt(0) + type.slice(1).toLowerCase()}
               </option>
             ))}
           </select>
         </label>
-      </div>
-      <label className={labelClass}>
-        Recipients (one &quot;Name, email&quot; per line, up to 50)
-        <textarea name="recipients" required rows={5} maxLength={20000} disabled={busy} className={fieldClass} />
-      </label>
-      {user.role === "WING_LEAD" ? (
-        <p className="font-mono text-xs text-muted-foreground">Wing leads may issue only for their own wing events.</p>
-      ) : null}
-      <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Issuing…" : "Issue certificates"}
-      </button>
-    </form>
+        <label className="text-xs font-medium">Event
+          <select name="eventId" required={user.role === "WING_LEAD"} disabled={busy} className={inputClass}>
+            <option value="">No event</option>
+            {visibleEvents.map((event) => (
+              <option key={event.id} value={event.id}>{event.title}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-medium sm:col-span-2">
+          Recipients
+          <textarea
+            name="recipients"
+            required
+            rows={5}
+            maxLength={20000}
+            placeholder={"Jane Doe, jane@diu.edu.bd\nJohn Roe, john@diu.edu.bd"}
+            disabled={busy}
+            className={inputClass}
+          />
+        </label>
+        {user.role === "WING_LEAD" ? (
+          <p className="font-mono text-xs text-muted-foreground">Wing leads may issue only for their own wing events.</p>
+        ) : null}
+        <button
+          type="submit"
+          disabled={busy}
+          className="w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2"
+        >
+          {busy ? "Issuing…" : "Issue certificates"}
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -162,89 +173,92 @@ export function AdminCertificatesView({
 }) {
   if (certificates.length === 0) {
     return (
-      <p className="border-2 border-border bg-muted p-6" role="status">
-        No certificates have been issued yet.
+      <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground" role="status">
+        No certificates in your scope yet. Issue the first one above.
       </p>
     );
   }
 
   return (
-    <div className="overflow-x-auto border-2 border-foreground bg-card">
-      <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-        <thead className="bg-muted font-mono text-xs uppercase tracking-wide">
+    <div className="overflow-x-auto rounded-xl border border-border">
+      <table className="w-full min-w-[820px] text-left text-sm">
+        <thead className="bg-muted text-xs uppercase tracking-wide">
           <tr>
-            <th scope="col" className="border-b-2 border-foreground p-3">Recipient</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Certificate ID</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Type</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Event</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Status</th>
-            <th scope="col" className="border-b-2 border-foreground p-3">Actions</th>
+            <th scope="col" className="px-3 py-2">Certificate</th>
+            <th scope="col" className="px-3 py-2">Recipient</th>
+            <th scope="col" className="px-3 py-2">Type</th>
+            <th scope="col" className="px-3 py-2">Event</th>
+            <th scope="col" className="px-3 py-2">Issued</th>
+            <th scope="col" className="px-3 py-2">Status</th>
+            <th scope="col" className="px-3 py-2">Actions</th>
           </tr>
         </thead>
         <tbody>
           {certificates.map((certificate) => {
             const revoke = canRevokeCertificate(user, certificate);
             return (
-              <tr key={certificate.id} className="border-b-2 border-border last:border-b-0">
-                <th scope="row" className="p-3 font-semibold">
-                  {certificate.recipientName}
-                  <span className="mt-1 block font-mono text-xs font-normal text-muted-foreground">
-                    {certificate.recipientEmail ?? "No email"}
-                  </span>
-                </th>
-                <td className="p-3 font-mono">
-                  <a href={`/verify/${certificate.certId}`} className="link-underline text-primary">
+              <tr key={certificate.id} className="border-t border-border align-top">
+                <td className="px-3 py-2">
+                  <a href={`/verify/${certificate.certId}`} className="font-mono text-xs text-primary underline-offset-4 hover:underline">
                     {certificate.certId}
                   </a>
                 </td>
-                <td className="p-3">{certificate.type}</td>
-                <td className="p-3">{certificate.eventTitle ?? "General issuance"}</td>
-                <td className="p-3">
-                  <span className="pill">{certificate.status}</span>
+                <td className="px-3 py-2">
+                  {certificate.recipientName}
+                  <span className="block text-xs text-muted-foreground">{certificate.recipientEmail ?? "—"}</span>
+                </td>
+                <td className="px-3 py-2">{certificate.type.replace("_", " ")}</td>
+                <td className="px-3 py-2">{certificate.eventTitle ?? "—"}</td>
+                <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                  {new Date(certificate.issuedAt).toLocaleDateString("en-GB", { timeZone: "UTC" })}
+                </td>
+                <td className="px-3 py-2">
+                  <span className={`pill ${certificate.status === "REVOKED" ? "border-destructive/40 text-destructive" : ""}`}>
+                    {certificate.status}
+                  </span>
                   {certificate.revokeReason ? (
                     <span className="mt-1 block text-xs text-muted-foreground">{certificate.revokeReason}</span>
                   ) : null}
                 </td>
-                <td className="p-3">
-                  {certificate.pdfUrl ? (
-                    <a
-                      href={`/api/certificates/${certificate.certId}/pdf`}
-                      download={`${certificate.certId}.pdf`}
-                      className="link-underline font-mono text-xs font-semibold uppercase tracking-wide text-primary"
-                    >
-                      Download PDF
-                    </a>
-                  ) : null}
-                  {revoke ? (
-                    <form
-                      className="mt-2 flex flex-wrap items-center gap-2"
-                      onSubmit={(formEvent) => {
-                        formEvent.preventDefault();
-                        const reason = String(new FormData(formEvent.currentTarget).get("reason") ?? "").trim();
-                        onRevoke?.(certificate, reason);
-                      }}
-                    >
-                      <label className="sr-only" htmlFor={`revoke-reason-${certificate.id}`}>
-                        Reason for revoking {certificate.recipientName}
-                      </label>
-                      <input
-                        id={`revoke-reason-${certificate.id}`}
-                        name="reason"
-                        maxLength={300}
-                        placeholder="Reason (optional)"
-                        disabled={busy}
-                        className="w-40 border-2 border-foreground bg-background px-2 py-1 text-xs"
-                      />
-                      <button
-                        type="submit"
-                        disabled={busy || !onRevoke}
-                        aria-label={`Revoke certificate for ${certificate.recipientName}`}
-                        className="border-2 border-destructive bg-card px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wide text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-50"
+                <td className="px-3 py-2">
+                  <div className="flex flex-wrap gap-2">
+                    {certificate.pdfUrl ? (
+                      <a
+                        href={certificate.pdfUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-semibold text-primary underline-offset-4 hover:underline"
                       >
-                        Revoke
-                      </button>
-                    </form>
-                  ) : null}
+                        PDF ↗
+                      </a>
+                    ) : null}
+                    {revoke ? (
+                      <form
+                        className="flex items-center gap-2"
+                        onSubmit={(formEvent) => {
+                          formEvent.preventDefault();
+                          const reason = String(new FormData(formEvent.currentTarget).get("reason") ?? "").trim();
+                          onRevoke?.(certificate, reason);
+                        }}
+                      >
+                        <input
+                          name="reason"
+                          maxLength={300}
+                          aria-label={`Reason for revoking ${certificate.certId}`}
+                          placeholder="Reason (optional)"
+                          disabled={busy}
+                          className="w-24 rounded-md border border-border bg-background px-2 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-40"
+                        />
+                        <button
+                          type="submit"
+                          disabled={busy || !onRevoke}
+                          className="text-xs font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Revoke
+                        </button>
+                      </form>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             );
@@ -333,12 +347,14 @@ export function AdminCertificatesPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-06</p>
-        <h1 className="section-title mt-2">Certificates</h1>
-        <p className="lead-text mt-3">Issue PDF credentials with QR verification and revoke them when needed.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-06</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Certification engine</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Issue unique, verifiable certificates in bulk and revoke them instantly.
+        </p>
+      </div>
 
       {busy ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
@@ -346,20 +362,19 @@ export function AdminCertificatesPage() {
       {actionError ? (
         <p className="border-2 border-destructive bg-card p-4 font-semibold text-destructive" role="alert">{actionError}</p>
       ) : null}
-
       {state.kind === "loading" ? <AdminCertificatesLoadingView /> : null}
       {state.kind === "error" ? <AdminCertificatesErrorView message={state.message} onRetry={reload} /> : null}
       {state.kind === "ready" ? (
         <>
+          <AdminIssueForm events={state.events} user={user} busy={busy} onSubmit={(formEvent) => void issue(formEvent)} />
           <AdminCertificatesView
             certificates={state.certificates}
             user={user}
             busy={busy}
             onRevoke={(certificate, reason) => void revoke(certificate, reason)}
           />
-          <AdminIssueForm events={state.events} user={user} busy={busy} onSubmit={(formEvent) => void issue(formEvent)} />
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

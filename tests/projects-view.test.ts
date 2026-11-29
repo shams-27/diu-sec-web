@@ -158,4 +158,26 @@ describe("projects views", () => {
     expect(source).toContain("No approved projects have been published yet. Check back soon.");
   });
 
+  it("uses the reference A-08 project table and moderation controls", () => {
+    const adminSource = readFileSync("src/features/projects/AdminProjectsPage.tsx", "utf8");
+    for (const text of [
+      "Project moderation",
+      "Review club projects, verify GitHub links and feature the best work.",
+      "Add a project",
+      ">Project</th>",
+      ">Tech stack</th>",
+      ">Status</th>",
+      ">Actions</th>",
+      "Edit details",
+      "No projects submitted yet.",
+      ">Featured</span>",
+    ]) {
+      expect(adminSource).toContain(text);
+    }
+
+    const review = renderToStaticMarkup(createElement(AdminProjectReviewForm, { project }));
+    expect(review).toContain(">Featured</label>");
+    expect(review).toContain(">Approve</button>");
+    expect(review).toContain(">Reject</button>");
+  });
 });

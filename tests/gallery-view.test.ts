@@ -147,4 +147,34 @@ describe("gallery views", () => {
     expect(source).toContain("lg:grid-cols-3");
   });
 
+  it("uses the reference A-11 album cards, photo lists and cover note", () => {
+    const source = readFileSync("src/features/gallery/AdminGalleryPage.tsx", "utf8");
+    for (const text of [
+      "Create categorized albums and add photos from club events and tech fests.",
+      "New album",
+      "Create album",
+      "Albums",
+      "View cover image",
+      "Photos (",
+      "No photos in this album yet.",
+      "Photo ",
+      "Add a photo",
+      "Add photo",
+      "Edit album",
+      "The current cover is kept unless you choose a new file.",
+      "Save album",
+      "No albums yet. Create the first one above.",
+    ]) {
+      expect(source).toContain(text);
+    }
+
+    const albumForm = renderToStaticMarkup(createElement(AdminAlbumForm, { album }));
+    expect(albumForm).toContain("Cover image (optional)");
+    expect(albumForm).toContain("The current cover is kept unless you choose a new file.");
+    expect(albumForm).toContain("Save album");
+
+    const photoForm = renderToStaticMarkup(createElement(PhotoForm, { albums: [album] }));
+    expect(photoForm).toContain("Caption (optional)");
+    expect(photoForm).toContain("Add photo");
+  });
 });

@@ -140,4 +140,28 @@ describe("hall of fame views", () => {
     expect(source).toContain("lg:grid-cols-3");
   });
 
+  it("uses the reference A-09 entry form, table columns and status pills", () => {
+    const source = readFileSync("src/features/hall-of-fame/AdminHallOfFamePage.tsx", "utf8");
+    for (const text of [
+      "Hall of fame curator",
+      "Record contest finalists, hackathon champions, GSoC selections and notable alumni.",
+      "Add an entry",
+      ">Year</th>",
+      ">Entry</th>",
+      ">Category</th>",
+      ">Status</th>",
+      ">Edit</th>",
+      "entry.verified ? \"Verified\" : \"Pending\"",
+      "No hall of fame entries yet.",
+      "Edit entry",
+      "Save entry",
+    ]) {
+      expect(source).toContain(text);
+    }
+
+    const form = renderToStaticMarkup(createElement(AdminHallOfFameForm, { entry }));
+    expect(form).toContain("Description (optional)");
+    expect(form).toContain("Image URL (optional)");
+    expect(form).toContain("Save entry");
+  });
 });

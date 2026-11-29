@@ -1,3 +1,4 @@
+import { Code2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiGet, apiPost } from "../../shared/api/client";
 import { useSession } from "../../shared/auth/use-session";
@@ -9,10 +10,14 @@ type AdminState =
   | { kind: "ready"; projects: dto.ProjectDto[] }
   | { kind: "error"; message: string };
 
-const fieldClass = "mt-2 w-full border-2 border-foreground bg-background px-3 py-2 text-sm disabled:opacity-60";
-const labelClass = "block font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const inputClass =
+  "mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
-  "border-2 border-foreground bg-primary px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50";
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const primaryButtonClass =
+  "w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const statusPill = (status: string) =>
+  `pill ${status === "APPROVED" ? "text-primary" : status === "REJECTED" ? "border-destructive/40 text-destructive" : ""}`;
 
 /** Presentation only: A-08 permissions are re-checked by the API on every write. */
 export function canWriteProjects(user: SessionUser | null): boolean {
@@ -49,64 +54,98 @@ export function AdminProjectForm({
     );
   }
 
-  return (
-    <form onSubmit={onSubmit} className="space-y-4 border-2 border-foreground bg-card p-5" aria-label="Project editor">
-      <h2 className="font-heading text-2xl tracking-wide">{project ? "Edit project" : "Add project"}</h2>
-      <label className={labelClass}>
-        Title
-        <input name="title" required minLength={3} maxLength={150} defaultValue={project?.title ?? ""} className={fieldClass} />
-      </label>
-      <label className={labelClass}>
-        Description
-        <textarea
-          name="description"
-          required
-          minLength={10}
-          maxLength={3000}
-          rows={3}
-          defaultValue={project?.description ?? ""}
-          className={fieldClass}
-        />
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
+  if (project) {
+    return (
+      <form onSubmit={onSubmit} className="mt-3 grid gap-2 sm:grid-cols-2" aria-label={`Edit ${project.title}`}>
+        <input type="hidden" name="id" value={project.id} />
+        <label className="text-xs font-medium">
+          Title
+          <input name="title" defaultValue={project.title} required disabled={busy} className={inputClass} />
+        </label>
+        <label className="text-xs font-medium">
           GitHub URL
-          <input name="githubUrl" required defaultValue={project?.githubUrl ?? ""} className={fieldClass} />
+          <input name="githubUrl" type="url" defaultValue={project.githubUrl} required disabled={busy} className={inputClass} />
         </label>
-        <label className={labelClass}>
-          Demo URL (optional)
-          <input name="demoUrl" defaultValue={project?.demoUrl ?? ""} className={fieldClass} />
+        <label className="text-xs font-medium sm:col-span-2">
+          Description
+          <textarea name="description" defaultValue={project.description} rows={2} required disabled={busy} className={inputClass} />
         </label>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <label className={labelClass}>
-          Tech stack (one per line)
-          <textarea name="techStack" required rows={3} defaultValue={project?.techStack.join("\n") ?? ""} className={fieldClass} />
+        <label className="text-xs font-medium">
+          Demo URL
+          <input name="demoUrl" type="url" defaultValue={project.demoUrl ?? ""} disabled={busy} className={inputClass} />
         </label>
-        <label className={labelClass}>
-          Contributors (one per line)
-          <textarea name="contributors" required rows={3} defaultValue={project?.contributors.join("\n") ?? ""} className={fieldClass} />
+        <label className="text-xs font-medium">
+          Status
+          <select name="status" defaultValue={project.status} disabled={busy} className={inputClass}>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
         </label>
-        <label className={labelClass}>
-          Tags (one per line)
-          <textarea name="tags" required rows={3} defaultValue={project?.tags.join("\n") ?? ""} className={fieldClass} />
+        <label className="text-xs font-medium">
+          Tech stack
+          <textarea name="techStack" defaultValue={project.techStack.join("\n")} rows={3} required disabled={busy} className={inputClass} />
         </label>
-      </div>
-      <label className={labelClass}>
+        <label className="text-xs font-medium">
+          Contributors
+          <textarea name="contributors" defaultValue={project.contributors.join("\n")} rows={3} required disabled={busy} className={inputClass} />
+        </label>
+        <label className="text-xs font-medium">
+          Tags
+          <textarea name="tags" defaultValue={project.tags.join("\n")} rows={3} required disabled={busy} className={inputClass} />
+        </label>
+        <label className="flex items-center gap-2 text-xs font-medium">
+          <input name="featured" type="checkbox" defaultChecked={project.featured} disabled={busy} className="h-4 w-4 rounded border-border" />
+          Featured
+        </label>
+        <button type="submit" disabled={busy} className={`${buttonClass} sm:col-span-2`}>Save project</button>
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="New project">
+      <label className="text-xs font-medium">
+        Title
+        <input name="title" required minLength={3} maxLength={150} disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        GitHub URL
+        <input name="githubUrl" type="url" required placeholder="https://github.com/owner/repo" disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium sm:col-span-2">
+        Description
+        <textarea name="description" required minLength={10} maxLength={3000} rows={2} disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Demo URL (optional)
+        <input name="demoUrl" type="url" disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
         Status
-        <select name="status" defaultValue={project?.status ?? "SUBMITTED"} className={fieldClass}>
+        <select name="status" defaultValue="SUBMITTED" disabled={busy} className={inputClass}>
           <option value="SUBMITTED">Submitted</option>
           <option value="APPROVED">Approved</option>
           <option value="REJECTED">Rejected</option>
         </select>
       </label>
-      <label className="flex items-center gap-3 font-mono text-xs font-semibold uppercase tracking-wide">
-        <input name="featured" type="checkbox" defaultChecked={project?.featured ?? false} className="h-4 w-4" />
+      <label className="text-xs font-medium">
+        Tech stack (one per line)
+        <textarea name="techStack" required rows={3} placeholder={"TypeScript\nPrisma"} disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Contributors (one per line)
+        <textarea name="contributors" required rows={3} placeholder="Jane Doe" disabled={busy} className={inputClass} />
+      </label>
+      <label className="text-xs font-medium">
+        Tags (one per line)
+        <textarea name="tags" required rows={3} placeholder={"web\nopen-source"} disabled={busy} className={inputClass} />
+      </label>
+      <label className="flex items-center gap-2 text-xs font-medium">
+        <input name="featured" type="checkbox" disabled={busy} className="h-4 w-4 rounded border-border" />
         Featured project
       </label>
-      <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Saving…" : project ? "Save project" : "Add project"}
-      </button>
+      <button type="submit" disabled={busy} className={`${primaryButtonClass} sm:col-span-2`}>Add project</button>
     </form>
   );
 }
@@ -132,33 +171,14 @@ export function AdminProjectReviewForm({
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      aria-label={`Review ${project.title}`}
-      className="flex flex-wrap items-center gap-3"
-    >
-      <label className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wide">
-        <input name="featured" type="checkbox" defaultChecked={project.featured} className="h-4 w-4" />
+    <form onSubmit={onSubmit} aria-label={`Review ${project.title}`} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={project.id} />
+      <label className="flex items-center gap-1 text-xs font-medium">
+        <input name="featured" type="checkbox" defaultChecked={project.featured} disabled={busy} className="h-4 w-4 rounded border-border" />
         Featured
       </label>
-      <button
-        type="submit"
-        name="decision"
-        value="APPROVE"
-        disabled={busy}
-        className="border-2 border-foreground bg-primary px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wide text-primary-foreground hover:bg-secondary disabled:opacity-50"
-      >
-        Approve
-      </button>
-      <button
-        type="submit"
-        name="decision"
-        value="REJECT"
-        disabled={busy}
-        className="border-2 border-foreground bg-card px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wide text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-50"
-      >
-        Reject
-      </button>
+      <button type="submit" name="decision" value="APPROVE" disabled={busy} className={buttonClass}>Approve</button>
+      <button type="submit" name="decision" value="REJECT" disabled={busy} className={buttonClass}>Reject</button>
     </form>
   );
 }
@@ -168,7 +188,6 @@ export function AdminProjectsPage() {
   const { state: session } = useSession();
   const canWrite = canWriteProjects(session.kind === "ready" ? session.user : null);
   const [state, setState] = useState<AdminState>({ kind: "loading" });
-  const [selected, setSelected] = useState<dto.ProjectDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -201,7 +220,7 @@ export function AdminProjectsPage() {
     setActionError(null);
     try {
       await apiPost("/api/admin/projects", {
-        ...(selected?.id ? { id: selected.id } : {}),
+        ...(values.get("id") ? { id: String(values.get("id")) } : {}),
         title: field(values, "title"),
         description: field(values, "description"),
         githubUrl: field(values, "githubUrl"),
@@ -212,7 +231,6 @@ export function AdminProjectsPage() {
         status: field(values, "status"),
         featured: values.has("featured"),
       });
-      setSelected(null);
       reload();
     } catch (error) {
       setActionError(projectsMessageFor(error, "Could not save the project"));
@@ -244,12 +262,14 @@ export function AdminProjectsPage() {
   }
 
   return (
-    <section className="space-y-8">
-      <header className="admin-banner border-2 border-foreground p-6 sm:p-8">
-        <p className="eyebrow font-mono text-xs uppercase tracking-widest">A-08</p>
-        <h1 className="section-title mt-2">Projects</h1>
-        <p className="lead-text mt-3">Review submissions, verify GitHub links and feature the best work.</p>
-      </header>
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">A-08</p>
+        <h1 className="mt-2 font-heading text-4xl tracking-wide">Project moderation</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Review club projects, verify GitHub links and feature the best work.
+        </p>
+      </div>
 
       {busy ? (
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground" role="status">Saving…</p>
@@ -262,57 +282,82 @@ export function AdminProjectsPage() {
 
       {state.kind === "ready" ? (
         <>
-          <AdminProjectForm
-            key={selected?.id ?? "new"}
-            project={selected}
-            canWrite={canWrite}
-            busy={busy}
-            onSubmit={(event) => void save(event)}
-          />
+          <section className="rounded-2xl border border-border bg-card p-4 card-lift sm:p-5">
+            <h2 className="font-heading text-2xl tracking-wide">Add a project</h2>
+            <AdminProjectForm canWrite={canWrite} busy={busy} onSubmit={(event) => void save(event)} />
+          </section>
 
-          <section className="space-y-3" aria-labelledby="admin-projects-title">
-            <h2 id="admin-projects-title" className="font-heading text-2xl tracking-wide">
-              All projects
+          <section className="space-y-4">
+            <h2 className="flex items-center gap-2 font-heading text-2xl tracking-wide">
+              <Code2 aria-hidden className="h-5 w-5 text-primary" />
+              Submitted projects
             </h2>
             {state.projects.length === 0 ? (
-              <p className="border-2 border-border bg-muted p-6" role="status">No projects have been submitted yet.</p>
+              <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                No projects submitted yet.
+              </p>
             ) : (
-              <ul className="stagger-in space-y-3">
-                {state.projects.map((project) => (
-                  <li key={project.id} className="space-y-3 border-2 border-foreground bg-card p-4">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <div className="min-w-48 flex-1">
-                        <p className="font-semibold">{project.title}</p>
-                        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                          {project.status} · {project.createdAt.slice(0, 10)}
-                          {project.featured ? " · Featured" : ""}
-                        </p>
-                      </div>
-                      {canWrite ? (
-                        <button
-                          type="button"
-                          onClick={() => setSelected(project)}
-                          className="border-2 border-foreground bg-card px-4 py-2 font-mono text-sm font-semibold uppercase tracking-wide"
-                        >
-                          Edit
-                        </button>
-                      ) : null}
-                    </div>
-                    {project.status === "SUBMITTED" ? (
-                      <AdminProjectReviewForm
-                        project={project}
-                        canWrite={canWrite}
-                        busy={busy}
-                        onSubmit={(event) => void review(event, project)}
-                      />
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[860px] text-left text-sm">
+                  <thead className="bg-muted text-xs uppercase tracking-wide">
+                    <tr>
+                      <th scope="col" className="px-3 py-2">Project</th>
+                      <th scope="col" className="px-3 py-2">Tech stack</th>
+                      <th scope="col" className="px-3 py-2">Status</th>
+                      <th scope="col" className="px-3 py-2">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.projects.map((project) => (
+                      <tr key={project.id} className="border-t border-border align-top">
+                        <td className="max-w-[300px] px-3 py-2">
+                          <p className="font-medium">{project.title}</p>
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{project.description}</p>
+                          <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold text-primary">
+                            <a href={project.githubUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">GitHub</a>
+                            {project.demoUrl ? (
+                              <a href={project.demoUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Live demo</a>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-1">
+                            {project.techStack.slice(0, 4).map((tech) => <span key={tech} className="pill">{tech}</span>)}
+                            {project.techStack.length > 4 ? <span className="pill">+{project.techStack.length - 4}</span> : null}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className={statusPill(project.status)}>{project.status}</span>
+                          {project.featured ? <span className="pill ml-2">Featured</span> : null}
+                        </td>
+                        <td className="min-w-[300px] px-3 py-2">
+                          <AdminProjectReviewForm
+                            project={project}
+                            canWrite={canWrite}
+                            busy={busy}
+                            onSubmit={(event) => void review(event, project)}
+                          />
+                          <details className="mt-2">
+                            <summary className="cursor-pointer text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                              Edit details
+                            </summary>
+                            <AdminProjectForm
+                              project={project}
+                              canWrite={canWrite}
+                              busy={busy}
+                              onSubmit={(event) => void save(event)}
+                            />
+                          </details>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

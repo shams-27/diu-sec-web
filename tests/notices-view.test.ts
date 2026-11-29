@@ -94,7 +94,7 @@ describe("notices views", () => {
   it("hides expired and future notices from the public list even when the API returns them", () => {
     const now = Date.parse("2026-11-28T12:00:00.000Z");
     const expired: dto.NoticeDto = { ...regular, id: "notice-expired", title: "Expired notice", expireAt: "2026-11-28T11:00:00.000Z" };
-    const future: dto.NoticeDto = { ...regular, id: "notice-future", title: "Future notice", publishAt: "2026-11-29T10:00:00.000Z", expireAt: null };
+    const future: dto.NoticeDto = { ...regular, id: "notice-future", title: "Future notice", publishAt: "2099-01-01T10:00:00.000Z", expireAt: null };
 
     expect(isNoticeVisible(pinned, now)).toBe(true);
     expect(isNoticeVisible(expired, now)).toBe(false);
@@ -120,7 +120,7 @@ describe("notices views", () => {
     }
     expect(form).toMatch(/name="publishAt"[^>]*value="2026-11-20T10:00"/);
     expect(form).toContain(`value="${pinned.category}"`);
-    expect(form).toContain("Pinned notice");
+    expect(form).toContain("Pin to top");
 
     const readOnly = renderToStaticMarkup(createElement(AdminNoticeForm, { notice: pinned, canWrite: false }));
     expect(readOnly).toContain("Read only");
@@ -141,4 +141,35 @@ describe("notices views", () => {
     expect(source).toContain("There are no active notices in this category. Check back soon.");
   });
 
+  it("uses the reference A-10 notice form, table and schedule pills", () => {
+    const source = readFileSync("src/features/notices/AdminNoticesPage.tsx", "utf8");
+    for (const text of [
+      "Notice board",
+      "Publish, pin, schedule and expire club announcements.",
+      "New notice",
+      "Publish notice",
+      "All notices",
+      ">Notice</th>",
+      ">Category</th>",
+      ">Status</th>",
+      ">Schedule</th>",
+      ">Edit</th>",
+      "\"Scheduled\"",
+      "\"Expired\"",
+      "\"Live\"",
+      "From ",
+      "To ",
+      "No notices yet. Publish the first one above.",
+      "Edit notice",
+      "Save notice",
+    ]) {
+      expect(source).toContain(text);
+    }
+
+    const form = renderToStaticMarkup(createElement(AdminNoticeForm, { notice: pinned }));
+    expect(form).toContain("Publish at (UTC)");
+    expect(form).toContain("Expire at (UTC, optional)");
+    expect(form).toContain("Pin to top");
+    expect(form).toContain("Save notice");
+  });
 });
