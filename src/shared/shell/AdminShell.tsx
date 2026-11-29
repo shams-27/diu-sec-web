@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { canReadAccess } from "../../features/access/AdminAccessPage";
 import { canReadAudit } from "../../features/access/AdminAuditPage";
+import { SignOutButton } from "../../features/auth/AuthButtons";
 import { useSession } from "../auth/use-session";
 import type { SessionUser } from "../contracts";
 import { AdminSidebar } from "./AdminSidebar";
@@ -73,6 +74,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             >
               View site
             </Link>
+            <SignOutButton />
           </div>
         </header>
         <main id="main" className="flex-1 px-4 py-8 sm:px-6">

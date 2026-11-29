@@ -159,7 +159,7 @@ describe("shells", () => {
     }
   });
 
-  it("renders the reference admin banner, logo and role pill without sign-in controls", () => {
+  it("renders the reference admin banner, logo, role pill and sign-out control", () => {
     const shell = shellSource("AdminShell.tsx");
     const html = renderShell(createElement(AdminShell, null, "Admin page"));
 
@@ -171,8 +171,8 @@ describe("shells", () => {
     expect(html).toContain('<span class="pill">SUPER ADMIN</span>');
     expect(html).toContain('href="/"');
     expect(html).toContain("View site");
-    expect(shell).not.toContain("SignOutButton");
-    expect(shell).not.toContain("AuthButtons");
+    expect(shell).toContain("SignOutButton");
+    expect(html).toContain(">Sign out</button>");
     expect(html).not.toContain("Sign in");
   });
 });
