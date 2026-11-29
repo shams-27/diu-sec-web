@@ -155,6 +155,7 @@ describe("hall of fame views", () => {
       "No hall of fame entries yet.",
       "Edit entry",
       "Save entry",
+      "b.year - a.year || a.title.localeCompare(b.title)",
     ]) {
       expect(source).toContain(text);
     }

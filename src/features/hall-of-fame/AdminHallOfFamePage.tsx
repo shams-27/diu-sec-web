@@ -140,7 +140,12 @@ export function AdminHallOfFamePage() {
     setActionError(null);
     apiGet<{ entries: dto.HallOfFameEntryDto[] }>("/api/admin/hall-of-fame")
       .then((data) => {
-        if (active) setState({ kind: "ready", entries: data.entries });
+        if (active) {
+          const entries = [...data.entries].sort(
+            (a, b) => b.year - a.year || a.title.localeCompare(b.title),
+          );
+          setState({ kind: "ready", entries });
+        }
       })
       .catch((error: unknown) => {
         if (active) setState({ kind: "error", message: hallOfFameMessageFor(error, "Could not load the hall of fame") });

@@ -153,7 +153,14 @@ export function AdminResourcesPage() {
     setActionError(null);
     apiGet<{ resources: dto.ResourceDto[] }>("/api/admin/resources")
       .then((data) => {
-        if (active) setState({ kind: "ready", resources: data.resources });
+        if (active) {
+          const resources = [...data.resources].sort(
+            (a, b) =>
+              RESOURCE_TYPES.indexOf(a.type) - RESOURCE_TYPES.indexOf(b.type) ||
+              a.title.localeCompare(b.title),
+          );
+          setState({ kind: "ready", resources });
+        }
       })
       .catch((error: unknown) => {
         if (active) setState({ kind: "error", message: resourcesMessageFor(error, "Could not load resources") });

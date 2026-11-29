@@ -198,7 +198,12 @@ export function AdminProjectsPage() {
     setActionError(null);
     apiGet<{ projects: dto.ProjectDto[] }>("/api/admin/projects")
       .then((data) => {
-        if (active) setState({ kind: "ready", projects: data.projects });
+        if (active) {
+          const projects = [...data.projects].sort(
+            (a, b) => Number(b.featured) - Number(a.featured) || b.createdAt.localeCompare(a.createdAt),
+          );
+          setState({ kind: "ready", projects });
+        }
       })
       .catch((error: unknown) => {
         if (active) setState({ kind: "error", message: projectsMessageFor(error, "Could not load projects") });

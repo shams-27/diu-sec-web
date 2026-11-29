@@ -170,6 +170,8 @@ describe("resources views", () => {
       "No resources yet. Add the first one above.",
       "Edit resource",
       "Save resource",
+      "RESOURCE_TYPES.indexOf(a.type) - RESOURCE_TYPES.indexOf(b.type)",
+      "a.title.localeCompare(b.title)",
     ]) {
       expect(source).toContain(text);
     }

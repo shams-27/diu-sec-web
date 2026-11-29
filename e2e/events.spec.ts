@@ -47,17 +47,17 @@ test("a public registration shows a QR code and an admin can check it in", async
   await expect(page.getByRole("heading", { name: event.slug })).toBeVisible();
   const email = `e2e-${randomUUID()}@diu.edu.bd`;
   await page.getByLabel("Name").fill("E2E Attendee");
-  await page.getByLabel("DIU email").fill(email);
+  await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: /reserve seat/i }).click();
-  await expect(page.getByText(/you are registered, e2e attendee/i)).toBeVisible();
-  await expect(page.getByRole("img", { name: /registration qr code/i })).toBeVisible();
-  const tokenText = await page.getByText(/Token DIU-SEC-EVT-/).textContent();
+  await expect(page.getByText("Seat reserved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: /QR code for event check-in/i })).toBeVisible();
+  const tokenText = await page.getByText(/^DIU-SEC-EVT-/).textContent();
   const token = tokenText?.match(/DIU-SEC-EVT-[0-9a-f]+/)?.[0];
   expect(token).toBeTruthy();
 
   await signIn(page, ADMIN_EMAIL);
   await page.goto(`/admin/events/${event.id}/checkin`);
-  await expect(page.getByRole("heading", { name: `Check in — ${event.slug}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Check-in: ${event.slug}` })).toBeVisible();
   await page.getByLabel("QR token").fill(token!);
   await page.getByRole("button", { name: /^check in$/i }).click();
   await expect(page.getByText(/checked in: e2e attendee/i)).toBeVisible();
@@ -101,6 +101,6 @@ test("a wing lead is denied another wing's event admin pages and writes", async 
   await expect(page.getByRole("heading", { name: /manual check-in/i })).toHaveCount(0);
 
   await page.goto("/admin/events");
-  await expect(page.getByRole("heading", { name: /events & attendance/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /events, courses & attendance/i })).toBeVisible();
   await expect(page.getByText(foreignEvent.slug)).toHaveCount(0);
 });

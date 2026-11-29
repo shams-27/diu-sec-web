@@ -171,6 +171,7 @@ describe("projects views", () => {
       "Edit details",
       "No projects submitted yet.",
       ">Featured</span>",
+      "Number(b.featured) - Number(a.featured) || b.createdAt.localeCompare(a.createdAt)",
     ]) {
       expect(adminSource).toContain(text);
     }

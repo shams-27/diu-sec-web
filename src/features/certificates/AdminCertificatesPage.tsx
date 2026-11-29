@@ -216,13 +216,10 @@ export function AdminCertificatesView({
                   <span className={`pill ${certificate.status === "REVOKED" ? "border-destructive/40 text-destructive" : ""}`}>
                     {certificate.status}
                   </span>
-                  {certificate.revokeReason ? (
-                    <span className="mt-1 block text-xs text-muted-foreground">{certificate.revokeReason}</span>
-                  ) : null}
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap gap-2">
-                    {certificate.pdfUrl ? (
+                    {certificate.pdfUrl && certificate.status !== "REVOKED" ? (
                       <a
                         href={certificate.pdfUrl}
                         target="_blank"

@@ -53,17 +53,18 @@ test("an admin approves a project and schedules a notice for the public pages", 
 
     await page.goto("/admin/notices");
     await expect(page.getByRole("heading", { name: "Notice board" })).toBeVisible();
-    await page.getByLabel("Title").fill(noticeTitle);
-    await page.getByLabel("Body").fill("Throwaway notice scheduled by the content CMS e2e.");
-    await page.getByLabel("Category").selectOption("CAMPUS");
-    await page.getByLabel("Publish at (UTC)").fill(utcMinute(-60_000));
+    const publishNotice = page.getByRole("form", { name: "Publish notice" });
+    await publishNotice.getByLabel("Title").fill(noticeTitle);
+    await publishNotice.getByLabel("Body").fill("Throwaway notice scheduled by the content CMS e2e.");
+    await publishNotice.getByLabel("Category").selectOption("CAMPUS");
+    await publishNotice.getByLabel("Publish at (UTC)").fill(utcMinute(-60_000));
     const noticeResponse = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/admin/notices") &&
         response.request().method() === "POST" &&
         response.status() === 201,
     );
-    await page.getByRole("button", { name: "Add notice" }).click();
+    await publishNotice.getByRole("button", { name: "Publish notice" }).click();
     const createdNotice = await noticeResponse;
     expect(createdNotice.ok()).toBeTruthy();
     noticeId = ((await createdNotice.json()) as { id: string }).id;
@@ -73,7 +74,7 @@ test("an admin approves a project and schedules a notice for the public pages", 
     await page.goto("/admin/projects");
     const review = page.getByRole("form", { name: `Review ${projectTitle}` });
     await review.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByRole("form", { name: `Review ${projectTitle}` })).toHaveCount(0);
+    await expect(page.getByRole("row").filter({ hasText: projectTitle })).toContainText("APPROVED");
 
     await page.goto("/projects");
     await expect(page.getByRole("heading", { name: projectTitle })).toBeVisible();
@@ -81,9 +82,9 @@ test("an admin approves a project and schedules a notice for the public pages", 
     await page.goto("/notices");
     await expect(page.getByRole("heading", { name: noticeTitle })).toBeVisible();
     await expect(page.getByRole("heading", { name: expiredTitle })).toHaveCount(0);
-    await page.getByRole("button", { name: "CAMPUS", exact: true }).click();
+    await page.getByRole("link", { name: "CAMPUS", exact: true }).click();
     await expect(page.getByRole("heading", { name: noticeTitle })).toBeVisible();
-    await page.getByRole("button", { name: "URGENT", exact: true }).click();
+    await page.getByRole("link", { name: "URGENT", exact: true }).click();
     await expect(page.getByRole("heading", { name: noticeTitle })).toHaveCount(0);
   } finally {
     if (projectId) {

@@ -37,5 +37,7 @@ test("the seeded super admin can reach both A-12 pages", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /audit/i })).toBeVisible();
   await expect(page.getByText(/checking permissions/i)).toHaveCount(0);
   await expect(page.getByText(/not allowed/i)).toHaveCount(0);
-  await expect(page.getByRole("form", { name: /audit filters/i })).toBeVisible();
+  await expect(
+    page.locator("form").filter({ has: page.getByRole("button", { name: "Apply filters" }) }),
+  ).toBeVisible();
 });

@@ -137,14 +137,15 @@ describe("A-12 access views", () => {
     expect(html).not.toContain("Keep current wing");
   });
 
-  it("keeps the wide access and audit tables in a horizontal scroll wrapper", () => {
+  it("keeps the wide access and audit tables keyboard-scrollable", () => {
     for (const html of [
       renderToStaticMarkup(createElement(AccessList, { users: [accessRow] })),
       renderToStaticMarkup(createElement(AuditList, { rows: [auditRow] })),
     ]) {
       expect(html).toContain('class="overflow-x-auto rounded-xl border border-border"');
-      expect(html).not.toContain('role="region"');
-      expect(html).not.toContain('tabindex="0"');
+      expect(html).toContain('role="region"');
+      expect(html).toContain('tabindex="0"');
+      expect(html).toContain("scroll horizontally");
     }
   });
 

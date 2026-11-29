@@ -84,7 +84,7 @@ export function AccessList({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div role="region" aria-label="Access users table, scroll horizontally" tabIndex={0} className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="bg-muted text-xs uppercase tracking-wide">
           <tr>

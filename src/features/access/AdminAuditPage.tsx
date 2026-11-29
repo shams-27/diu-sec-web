@@ -59,7 +59,7 @@ export function AuditList({ rows }: { rows: readonly AuditRow[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div role="region" aria-label="Audit log table, scroll horizontally" tabIndex={0} className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full min-w-[720px] text-left text-sm">
         <thead className="bg-muted text-xs uppercase tracking-wide">
           <tr>

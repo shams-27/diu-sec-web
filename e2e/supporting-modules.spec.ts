@@ -11,7 +11,7 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function expectPageReady(page: Page, heading: string): Promise<void> {
-  await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await expect(page.getByText(/could not load|could not send/i)).toHaveCount(0);
 }
 
@@ -56,8 +56,8 @@ test("supporting pages load, the gallery lightbox works and a contact message is
   await page.goto("/contact");
   await expectPageReady(page, "Contact us");
   await page.getByLabel("Name").fill("E2E Supporter");
-  await page.getByLabel("DIU email").fill(`e2e-support-${randomUUID()}@diu.edu.bd`);
-  await page.getByLabel("Message").fill("Supporting modules smoke test message.");
+  await page.getByLabel("Email").fill(`e2e-support-${randomUUID()}@diu.edu.bd`);
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("Supporting modules smoke test message.");
   await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page.getByText(/thanks — your message has been sent/i)).toBeVisible();
+  await expect(page.getByText(/thanks — your message is with the club team/i)).toBeVisible();
 });

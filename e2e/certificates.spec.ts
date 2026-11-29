@@ -60,23 +60,23 @@ test("a throwaway certificate verifies publicly and revocation is immediate", as
 
   await page.goto(`/verify/${certificate.certId}`);
   await expect(page.getByText("VALID", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: recipient })).toBeVisible();
+  await expect(page.locator("dd").filter({ hasText: recipient })).toBeVisible();
   const pdf = await page.request.get(`/api/certificates/${certificate.certId}/pdf`);
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toMatch(/application\/pdf/);
 
   await page.goto("/admin/certificates");
   const row = page.getByRole("row").filter({ hasText: certificate.certId });
-  await expect(row.getByRole("rowheader")).toContainText(recipient);
-  await row.getByLabel(`Reason for revoking ${recipient}`).fill("e2e revocation");
-  await row.getByRole("button", { name: `Revoke certificate for ${recipient}` }).click();
+  await expect(row.getByRole("cell").filter({ hasText: recipient })).toBeVisible();
+  await row.getByLabel(`Reason for revoking ${certificate.certId}`).fill("e2e revocation");
+  await row.getByRole("button", { name: "Revoke" }).click();
   await expect(row.getByText("REVOKED")).toBeVisible();
 
   const revoked = await page.request.get(`/api/verify?certId=${certificate.certId}`);
   expect(((await revoked.json()) as { status: string }).status).toBe("REVOKED");
   await page.goto(`/verify/${certificate.certId}`);
   await expect(page.getByText("REVOKED", { exact: true })).toBeVisible();
-  await expect(page.getByText(/revoked and is no longer valid/i)).toBeVisible();
+  await expect(page.getByText(/revoked.*e2e revocation/i)).toBeVisible();
 });
 
 test("a wing lead cannot issue or revoke another wing's certificates", async ({ page }) => {
@@ -108,9 +108,9 @@ test("a wing lead cannot issue or revoke another wing's certificates", async ({ 
   expect(certificates.some((item) => item.certId === eventLess.certId)).toBe(false);
 
   await page.goto("/admin/certificates");
-  await expect(page.getByRole("heading", { name: "Certificates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Certification engine" })).toBeVisible();
   await expect(page.getByText(foreign.certId)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: `Revoke certificate for ${recipient}` })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Revoke" })).toHaveCount(0);
   await expect(page.locator('select[name="eventId"] option').filter({ hasText: event.slug })).toHaveCount(0);
 
   // Public verification is deliberately available to everyone, including other wings.
