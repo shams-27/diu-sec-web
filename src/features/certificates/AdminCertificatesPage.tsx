@@ -219,7 +219,7 @@ export function AdminCertificatesView({
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap gap-2">
-                    {certificate.pdfUrl && certificate.status !== "REVOKED" ? (
+                    {certificate.pdfUrl && !certificate.pdfUrl.startsWith("/api/certificates/") ? (
                       <a
                         href={certificate.pdfUrl}
                         target="_blank"

@@ -317,6 +317,7 @@ describe("certificate views", () => {
       ">Certificate</th>",
       ">Issued</th>",
       "PDF ↗",
+      'certificate.pdfUrl.startsWith("/api/certificates/")',
       'aria-label={`Reason for revoking ${certificate.certId}`}',
       "No certificates in your scope yet. Issue the first one above.",
     ]) {
@@ -338,5 +339,25 @@ describe("certificate views", () => {
     expect(html).toContain(">20/11/2026</td>");
     expect(html).toContain("PDF ↗");
     expect(html).toContain(`aria-label="Reason for revoking ${CERT_ID}"`);
+
+    const onDemand = {
+      ...certificate,
+      id: "cert-row-2",
+      certId: "DIU-SEC-CERT-ONDEMAND",
+      status: "REVOKED" as const,
+      pdfUrl: "/api/certificates/DIU-SEC-CERT-ONDEMAND/pdf",
+    };
+    const stored = {
+      ...certificate,
+      id: "cert-row-3",
+      certId: "DIU-SEC-CERT-STORED",
+      status: "REVOKED" as const,
+      pdfUrl: "/uploads/revoked.pdf",
+    };
+    const revokedRows = renderToStaticMarkup(
+      createElement(AdminCertificatesView, { certificates: [onDemand, stored], user: secretary }),
+    );
+    expect(revokedRows).toContain('href="/uploads/revoked.pdf"');
+    expect(revokedRows).not.toContain('href="/api/certificates/DIU-SEC-CERT-ONDEMAND/pdf"');
   });
 });
